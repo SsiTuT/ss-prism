@@ -1,8 +1,8 @@
-# Privacy Policy — Prism Edge
+# Privacy Policy — SsPrism
 
 **Last Updated**: 2026-12-18
 
-Prism Edge ("the Extension") respects your privacy and is designed to operate locally within your browser.
+SsPrism ("the Extension") respects your privacy and is designed to operate locally within your browser.
 
 ## 1. Data Stored Locally
 All user data is stored exclusively on your local device using browser storage (`chrome.storage.local`, `localStorage`, and `IndexedDB`):
@@ -25,7 +25,7 @@ You can export, import, or reset all settings at any time inside **Settings → 
 
 # 隐私政策（中文）
 
-Prism Edge 是一款以本地运行为核心的 Microsoft Edge 新标签页扩展：
+SsPrism 是一款以本地运行为核心的 Microsoft Edge 新标签页扩展：
 1. **本地存储**：所有快捷方式、自定义 Panel、便签内容、布局快照、外观配置、本地导入的壁纸及你手动填写的 AI API Key，均仅保存在你的本地浏览器中（`chrome.storage.local` / `IndexedDB`），**不会上传至任何开发者服务器**。
 2. **权限说明**：`bookmarks` 仅用于在本地展示和管理你的 Edge 书签；网络请求仅在你主动发起 AI 问答（直连你自己配置的接口）、加载图标或开启状态栏天气时发生。
 3. **数据控制**：你可随时在「设置 → 布局」中导出、清空或重置全部数据，卸载扩展即可彻底清除所有本地数据。

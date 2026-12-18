@@ -1,5 +1,5 @@
 @echo off
-title Prism Edge Wallpaper Helper
+title SsPrism Wallpaper Helper
 cd /d "%~dp0"
 where node >nul 2>nul
 if %errorlevel% neq 0 (
@@ -7,6 +7,6 @@ if %errorlevel% neq 0 (
   pause
   exit /b 1
 )
-echo Starting Prism Helper on http://127.0.0.1:43196 ...
+echo Starting SsPrism Helper on http://127.0.0.1:43196 ...
 node server.mjs
 pause

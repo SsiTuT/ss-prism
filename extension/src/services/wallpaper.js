@@ -83,7 +83,7 @@ export class WallpaperEngine {
     const builtin = [
       {
         id: 'builtin:aurora',
-        title: 'Prism Aurora (内置极光)',
+        title: 'SsPrism Aurora (内置极光)',
         type: 'aurora',
         playable: true,
         source: 'builtin',

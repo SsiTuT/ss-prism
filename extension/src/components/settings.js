@@ -348,7 +348,7 @@ export class SettingsDrawer {
       } else {
         const ph = document.createElement('div');
         ph.className = 'wp-thumb-placeholder';
-        ph.textContent = item.type === 'aurora' ? '✦ PRISM AURORA' : item.type.toUpperCase();
+        ph.textContent = item.type === 'aurora' ? '✦ SSPRISM AURORA' : item.type.toUpperCase();
         card.appendChild(ph);
       }
 
@@ -698,7 +698,7 @@ export class SettingsDrawer {
       promptArea.value = buildAiSystemPrompt(engineSel.value);
     });
 
-    addInput('自定义请求头 JSON（可选）', 'extraHeaders', 'text', '{"X-Title":"Prism Edge"}');
+    addInput('自定义请求头 JSON（可选）', 'extraHeaders', 'text', '{"X-Title":"SsPrism"}');
     addInput('自定义扩展参数 JSON（可选，如开启联网）', 'extraBody', 'text', '{"enable_search":true}');
     addInput('估算单价 ($ / 1M Tokens，用于状态栏统计)', 'pricePerMillion', 'number', '0.6');
 
@@ -1083,7 +1083,7 @@ export class SettingsDrawer {
       const dateTag = new Date().toISOString().slice(0, 10).replace(/-/g, '');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `prism-edge-backup-${dateTag}.json`;
+      a.download = `ssprism-backup-${dateTag}.json`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1500);
       backupStatus.style.color = 'var(--ctp-green)';

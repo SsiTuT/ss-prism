@@ -10,8 +10,8 @@ $ver = $manifest.version
 
 New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 
-$extZip = Join-Path $distDir "prism-edge-extension-v$ver.zip"
-$helperZip = Join-Path $distDir "prism-edge-local-helper-v$ver.zip"
+$extZip = Join-Path $distDir "ssprism-extension-v$ver.zip"
+$helperZip = Join-Path $distDir "ssprism-local-helper-v$ver.zip"
 
 if (Test-Path $extZip) { Remove-Item -Force $extZip }
 if (Test-Path $helperZip) { Remove-Item -Force $helperZip }

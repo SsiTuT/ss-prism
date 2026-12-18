@@ -1,19 +1,22 @@
-# Prism Edge — Microsoft Edge Add-ons 上架资料
+# SsPrism — Microsoft Edge Add-ons 上架资料
 
 可直接复制粘贴到 [Microsoft Partner Center (Edge Add-ons)](https://partner.microsoft.com/dashboard/microsoftedge) 的对应表单中。
+
+> **Privacy Policy URL（可直接填进 Partner Center）**：  
+> `https://github.com/WssiEr/ss-prism/blob/main/store-assets/PRIVACY_POLICY.md`
 
 ---
 
 ## 一、中文商店信息（zh-CN）
 
 ### 扩展名称
-`Prism Edge — 动态壁纸与极客新标签页`
+`SsPrism — 动态壁纸与极客新标签页`
 
 ### 简短说明（Short Description）
 支持本地视频动态壁纸、毛玻璃与磨砂颗粒质感、自由拖拽 Panel、Catppuccin 状态栏、书签管理、启动台与多轮 AI 搜索的极客新标签页。
 
 ### 详细说明（Description）
-Prism Edge 是一款专为高颜值桌面美学与高效极客体验打造的 Microsoft Edge 新标签页扩展：
+SsPrism 是一款专为高颜值桌面美学与高效极客体验打造的 Microsoft Edge 新标签页扩展：
 
 ✨ **动态壁纸引擎（开箱即用）**
 - 内置极光动态背景，支持直接导入本地 MP4 / WebM 视频与高清图片（浏览器持久缓存），也支持一键授权本地壁纸目录（兼容 Wallpaper Engine 视频与网页壁纸结构）。
@@ -43,13 +46,13 @@ Prism Edge 是一款专为高颜值桌面美学与高效极客体验打造的 Mi
 ## 二、English Listing (en-US)
 
 ### Name
-`Prism Edge — Live Wallpaper & Geek New Tab`
+`SsPrism — Live Wallpaper & Geek New Tab`
 
 ### Short Description
 A sleek glassmorphism New Tab featuring local live wallpapers, frosted matte texture, draggable Panels, Launchpad, bookmarks manager, and multi-turn AI search.
 
 ### Description
-Prism Edge transforms your Microsoft Edge New Tab into a refined, customizable workspace:
+SsPrism transforms your Microsoft Edge New Tab into a refined, customizable workspace:
 - **Live Wallpapers**: Built-in aurora backdrop plus local MP4/WebM/image import and local folder access (with favorites pinning, tag filtering, background-tab auto-pause, and optional local companion server support).
 - **Glassmorphism & Frosted Grain**: Live dynamic accent extraction from wallpapers, adjustable blur, opacity, tactile frosted grain texture, opening animations, and 1-click Pure Mode.
 - **Free Desktop, Custom Panels & Launchpad**: Freely position independent icons, snap them magnetically into the Dock or customizable frosted Panels, add floating Todo/Note/Countdown widgets, and open a macOS-style fullscreen App Launchpad (`Alt+A`).
@@ -60,7 +63,7 @@ Prism Edge transforms your Microsoft Edge New Tab into a refined, customizable w
 ## 三、给审核人员的说明（Notes for Certification — 英文必填推荐）
 
 ```text
-Prism Edge is a standalone Manifest V3 New Tab extension. All core features work out-of-the-box without requiring any external software.
+SsPrism is a standalone Manifest V3 New Tab extension. All core features work out-of-the-box without requiring any external software.
 
 Permission justifications:
 1. "storage": Persists user preferences, shortcuts, custom Panels, sticky widgets, configuration snapshots, and user-supplied AI API profiles locally in chrome.storage.local (and local wallpaper files in IndexedDB).

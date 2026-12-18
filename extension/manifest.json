@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "Prism Edge — 动态壁纸与极客新标签页",
-  "short_name": "Prism Edge",
+  "name": "SsPrism — 动态壁纸与极客新标签页",
+  "short_name": "SsPrism",
   "version": "1.0.0",
   "description": "支持本地动态壁纸、毛玻璃与磨砂质感、自定义 Panel、Catppuccin 状态栏、Edge 书签联动、启动台与多轮 AI 搜索的极客新标签页。",
   "chrome_url_overrides": {

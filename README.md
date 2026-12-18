@@ -1,6 +1,6 @@
-# Prism Edge — 动态壁纸与极客新标签页
+# SsPrism — 动态壁纸与极客新标签页
 
-融合 **Wallpaper Engine 动态壁纸（方案 A + 方案 B）**、**Catppuccin Mocha 毛玻璃状态栏** 与 **AI 联网双模搜索** 的 Microsoft Edge 扩展。
+融合 **Wallpaper Engine 动态壁纸（方案 A + 方案 B）**、**Catppuccin Mocha 毛玻璃状态栏**、**自定义 Panel & 桌面便签**、**macOS 风格启动台**、**Edge 书签管理** 与 **多轮 AI 联网双模搜索** 的 Microsoft Edge 扩展。
 
 ## 目录结构
 

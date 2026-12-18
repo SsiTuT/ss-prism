@@ -568,6 +568,6 @@ const server = http.createServer(async (req, res) => {
 
 runScan();
 server.listen(PORT, HOST, () => {
-  console.log(`[Prism Helper v${VERSION}] listening on http://${HOST}:${PORT}`);
-  console.log(`[Prism Helper] detected ${cachedScan.dirs.length} directory(s), ${cachedScan.items.length} item(s)`);
+  console.log(`[SsPrism Helper v${VERSION}] listening on http://${HOST}:${PORT}`);
+  console.log(`[SsPrism Helper] detected ${cachedScan.dirs.length} directory(s), ${cachedScan.items.length} item(s)`);
 });
