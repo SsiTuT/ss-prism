@@ -116,14 +116,22 @@ export class WallpaperEngine {
 
     const settings = this.getSettings();
     let initialItem = null;
+    let isRandomBoot = false;
     if (settings.randomOnNewTab && settings.randomMode && settings.randomMode !== 'off') {
       initialItem = this.pickRandomItem(settings.randomMode);
+      isRandomBoot = Boolean(initialItem);
     }
     if (!initialItem) {
       const targetId = settings.activeWallpaperId || 'builtin:aurora';
       initialItem = this.getAllPlayableItems().find((x) => x.id === targetId && x.playable);
     }
-    await this.playItem(initialItem || this.getAllPlayableItems()[0], false);
+    const chosen = initialItem || this.getAllPlayableItems()[0];
+    await this.playItem(chosen, false);
+    if (isRandomBoot && chosen) {
+      this.updateSettings((d) => {
+        d.activeWallpaperId = chosen.id;
+      });
+    }
     this.configureAutoRotate();
     this.bindVisibilityOptimization();
     this.emit();
@@ -581,7 +589,7 @@ export class WallpaperEngine {
     if (!pool.length) return null;
     if (pool.length === 1) return pool[0];
 
-    const curId = this.state.currentItem?.id;
+    const curId = this.state.currentItem?.id || this.getSettings().activeWallpaperId;
     const candidates = pool.filter((x) => x.id !== curId);
     const list = candidates.length > 0 ? candidates : pool;
     return list[Math.floor(Math.random() * list.length)];
