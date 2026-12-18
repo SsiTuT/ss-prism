@@ -16,40 +16,44 @@ function cleanText(raw, limit = MAX_PAGE_CHARS) {
 }
 
 async function fetchGitHubRepo(owner, repo) {
-  const cleanRepo = repo.replace(/\.git$/i, '');
-  const [metaRes, readmeRes] = await Promise.all([
-    fetch(`https://api.github.com/repos/${owner}/${cleanRepo}`, {
-      headers: { Accept: 'application/vnd.github+json' },
-      signal: AbortSignal.timeout(7000),
-    }),
-    fetch(`https://api.github.com/repos/${owner}/${cleanRepo}/readme`, {
-      headers: { Accept: 'application/vnd.github.raw+json' },
-      signal: AbortSignal.timeout(7000),
-    }).catch(() => null),
-  ]);
+  try {
+    const cleanRepo = repo.replace(/\.git$/i, '');
+    const [metaRes, readmeRes] = await Promise.all([
+      fetch(`https://api.github.com/repos/${owner}/${cleanRepo}`, {
+        headers: { Accept: 'application/vnd.github+json' },
+        signal: AbortSignal.timeout(10000),
+      }).catch(() => null),
+      fetch(`https://api.github.com/repos/${owner}/${cleanRepo}/readme`, {
+        headers: { Accept: 'application/vnd.github.raw+json' },
+        signal: AbortSignal.timeout(10000),
+      }).catch(() => null),
+    ]);
 
-  if (!metaRes.ok) return null;
-  const meta = await metaRes.json();
-  const readmeText = readmeRes && readmeRes.ok ? await readmeRes.text() : '';
-  const summary = [
-    `GitHub 仓库: ${meta.full_name}`,
-    meta.description ? `简介: ${meta.description}` : '',
-    `主要语言: ${meta.language || '未知'} | Stars: ${meta.stargazers_count ?? 0} | Forks: ${meta.forks_count ?? 0}`,
-    meta.homepage ? `主页: ${meta.homepage}` : '',
-    readmeText ? `\n--- README 内容节选 ---\n${cleanText(readmeText, MAX_PAGE_CHARS)}` : '',
-  ]
-    .filter(Boolean)
-    .join('\n');
+    if (!metaRes || !metaRes.ok) return null;
+    const meta = await metaRes.json();
+    const readmeText = readmeRes && readmeRes.ok ? await readmeRes.text() : '';
+    const summary = [
+      `GitHub 仓库: ${meta.full_name}`,
+      meta.description ? `简介: ${meta.description}` : '',
+      `主要语言: ${meta.language || '未知'} | Stars: ${meta.stargazers_count ?? 0} | Forks: ${meta.forks_count ?? 0}`,
+      meta.homepage ? `主页: ${meta.homepage}` : '',
+      readmeText ? `\n--- README 内容节选 ---\n${cleanText(readmeText, MAX_PAGE_CHARS)}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
 
-  return {
-    title: meta.full_name || `${owner}/${cleanRepo}`,
-    url: meta.html_url || `https://github.com/${owner}/${cleanRepo}`,
-    content: summary,
-  };
+    return {
+      title: meta.full_name || `${owner}/${cleanRepo}`,
+      url: meta.html_url || `https://github.com/${owner}/${cleanRepo}`,
+      content: summary,
+    };
+  } catch {
+    return null;
+  }
 }
 
 async function fetchGeneralPage(url) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
   if (!res.ok) return null;
   const contentType = res.headers.get('content-type') || '';
   const raw = await res.text();
@@ -64,8 +68,9 @@ async function fetchGeneralPage(url) {
     .querySelectorAll('script, style, noscript, svg, iframe, nav, footer, header, aside, form')
     .forEach((n) => n.remove());
 
-  const mainNode = doc.querySelector('main, article, [role="main"]') || doc.body;
-  const text = cleanText(mainNode?.innerText || mainNode?.textContent || '', MAX_PAGE_CHARS);
+  const mainNode =
+    doc.querySelector('article.markdown-body, main, article, [role="main"]') || doc.body;
+  const text = cleanText(mainNode?.textContent || '', MAX_PAGE_CHARS);
   if (!text) return null;
 
   return { title, url, content: `网页标题: ${title}\n网址: ${url}\n--- 正文节选 ---\n${text}` };
@@ -166,17 +171,24 @@ export async function buildWebContextForPrompt(prompt, { enableWebSearch = true 
     }
   }
 
-  // 2. Otherwise perform live web search snippets
+  // 2. Otherwise perform live web search snippets (never search raw "https://" strings!)
   if (enableWebSearch) {
+    const searchQuery = prompt
+      .replace(/https?:\/\//gi, ' ')
+      .replace(/[/?#=&]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!searchQuery) return { sources: [], statusLabel: '', contextBlock: '' };
+
     let results = [];
     try {
-      results = await searchBingHtml(prompt);
+      results = await searchBingHtml(searchQuery);
     } catch {
       results = [];
     }
     if (!results.length) {
       try {
-        results = await searchDdgHtml(prompt);
+        results = await searchDdgHtml(searchQuery);
       } catch {
         results = [];
       }

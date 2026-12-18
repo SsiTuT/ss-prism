@@ -501,6 +501,7 @@ body.pure-mode #app-shell {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .ai-card-actions button {
@@ -508,8 +509,10 @@ body.pure-mode #app-shell {
   border: 1px solid rgba(255, 255, 255, 0.1);
   color: var(--ctp-text);
   border-radius: 8px;
-  padding: 3px 9px;
+  padding: 4px 9px;
   font-size: 11.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
 }
 
