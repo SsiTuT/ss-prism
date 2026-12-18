@@ -1,7 +1,7 @@
 const NEWTAB_URL = chrome.runtime.getURL('newtab.html');
 
-// Match browser-locked default new tab URLs (e.g. Quark PC Browser ignoring chrome_url_overrides.newtab)
-const LOCKED_NEWTAB_RE = /^(?:quark|chrome|edge|360chrome|qqbrowser):\/\/(?:newtab|startpage|home)\/?(?:\?.*)?$/i;
+// Match browser-locked default new tab URLs (e.g. Quark PC Browser using chrome://new-tab-page/)
+const LOCKED_NEWTAB_RE = /^(?:quark|chrome|edge|360chrome|qqbrowser):\/\/(?:newtab|new-tab-page(?:-third-party)?|startpage|home)\/?(?:\?.*)?$/i;
 
 // Track tabs created in the last few seconds so we never hijack manual navigation later
 const freshTabs = new Map();
