@@ -1225,15 +1225,27 @@ export class SettingsDrawer {
         this.close();
         this.panelsCtrl.openModal(p.id);
       });
+      const hasItems = (p.items || []).length > 0;
+      const dissolveBtn = document.createElement('button');
+      dissolveBtn.type = 'button';
+      dissolveBtn.className = 'btn-ghost';
+      dissolveBtn.textContent = '解散';
+      dissolveBtn.title = '移除 Panel 框，图标留在原地';
+      dissolveBtn.addEventListener('click', async () => {
+        await this.panelsCtrl.deletePanel(p.id, { keepIcons: true });
+        this.render();
+      });
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.className = 'btn-danger';
       delBtn.textContent = '删除';
+      delBtn.title = hasItems ? '删除 Panel 及其中所有图标' : '删除此 Panel';
       delBtn.addEventListener('click', async () => {
-        await this.panelsCtrl.deletePanel(p.id);
+        await this.panelsCtrl.deletePanel(p.id, { keepIcons: false });
         this.render();
       });
-      row.append(label, editBtn, delBtn);
+      if (hasItems) row.append(label, editBtn, dissolveBtn, delBtn);
+      else row.append(label, editBtn, delBtn);
       panelsCard.appendChild(row);
     }
 

@@ -31,6 +31,7 @@ export class PanelsController {
     this.tintInput = document.getElementById('pm-tint');
     this.showHeaderInput = document.getElementById('pm-show-header');
     this.cornerBtnsWrap = document.getElementById('pm-corner-btns');
+    this.dissolveBtn = document.getElementById('pm-dissolve');
     this.deleteBtn = document.getElementById('pm-delete');
     this.cancelBtn = document.getElementById('pm-cancel');
     this.saveBtn = document.getElementById('pm-save');
@@ -47,7 +48,8 @@ export class PanelsController {
       if (e.target === this.modalBackdrop) this.cancelModal();
     });
     this.saveBtn.addEventListener('click', () => this.saveModal());
-    this.deleteBtn.addEventListener('click', () => this.deleteEditingPanel());
+    this.dissolveBtn?.addEventListener('click', () => this.deleteEditingPanel({ keepIcons: true }));
+    this.deleteBtn.addEventListener('click', () => this.deleteEditingPanel({ keepIcons: false }));
 
     if (this.cornerBtnsWrap) {
       this.cornerBtnsWrap.addEventListener('click', (e) => {
@@ -459,6 +461,12 @@ export class PanelsController {
     this.tintInput.value = panel.tint || '#141622';
     this.showHeaderInput.checked = panel.showHeader !== false;
 
+    const hasItems = (panel.items || []).length > 0;
+    if (this.dissolveBtn) {
+      this.dissolveBtn.classList.toggle('hidden', !hasItems);
+    }
+    this.deleteBtn.textContent = hasItems ? '连同图标删除' : '删除 Panel';
+
     this.syncValueLabels();
     this.modalBackdrop.classList.remove('hidden');
   }
@@ -529,22 +537,54 @@ export class PanelsController {
     this.render();
   }
 
-  async deleteEditingPanel() {
+  async deleteEditingPanel({ keepIcons = false } = {}) {
     if (!this.editingPanelId) return;
     const id = this.editingPanelId;
-    await this.deletePanel(id);
+    await this.deletePanel(id, { keepIcons });
     this.editingPanelId = null;
     this.editingSnapshot = null;
     this.modalBackdrop.classList.add('hidden');
   }
 
-  async deletePanel(panelId) {
+  async deletePanel(panelId, { keepIcons = true } = {}) {
+    const capturedPos = new Map();
+    if (keepIcons) {
+      const panelEl = this.layerEl.querySelector(`[data-panel-id="${panelId}"]`);
+      if (panelEl) {
+        for (const itemEl of panelEl.querySelectorAll('[data-sc-id]')) {
+          const rect = itemEl.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) {
+            capturedPos.set(itemEl.dataset.scId, {
+              x: Math.round(rect.left + rect.width / 2 - window.innerWidth / 2),
+              y: Math.round(rect.top + rect.height / 2 - window.innerHeight / 2),
+            });
+          }
+        }
+      }
+    }
+
     await this.updateSettings((draft) => {
       const idx = (draft.panels || []).findIndex((p) => p.id === panelId);
       if (idx === -1) return;
       const [removed] = draft.panels.splice(idx, 1);
-      if (removed?.items?.length) {
-        draft.shortcuts.push(...removed.items.map((x) => ({ ...x, gridCol: undefined, gridRow: undefined })));
+      if (keepIcons && removed?.items?.length) {
+        const iconSize = Number(draft.appearance?.iconSize || 52);
+        const step = iconSize + Number(draft.appearance?.iconGap ?? 18);
+        const cols = Math.max(1, Number(removed.columns || 3));
+        const baseX = Number(removed.x || 0);
+        const baseY = Number(removed.y || 0);
+
+        removed.items.forEach((item, i) => {
+          const live = capturedPos.get(item.id);
+          const col = i % cols;
+          const row = Math.floor(i / cols);
+          const x = live ? live.x : Math.round(baseX + (col - (cols - 1) / 2) * step);
+          const y = live ? live.y : Math.round(baseY + row * step);
+          const released = { ...item, x, y, absPos: true };
+          delete released.gridCol;
+          delete released.gridRow;
+          draft.shortcuts.push(released);
+        });
       }
     });
     this.render();

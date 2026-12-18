@@ -144,6 +144,8 @@ export class ContextMenuController {
     const panelEl = e.target.closest('.custom-panel[data-panel-id]');
     if (panelEl) {
       const panelId = panelEl.dataset.panelId;
+      const panelObj = (this.getSettings().panels || []).find((p) => p.id === panelId);
+      const hasItems = (panelObj?.items || []).length > 0;
       this.addItem({
         icon: '🎨',
         label: '自定义此 Panel 外观',
@@ -154,12 +156,26 @@ export class ContextMenuController {
         label: '向此 Panel 添加图标',
         onClick: () => this.shortcutsCtrl.openModal(`panel:${panelId}`, null),
       });
-      this.addItem({
-        icon: '🗑',
-        label: '删除此 Panel 栏',
-        danger: true,
-        onClick: () => this.panelsCtrl.deletePanel(panelId),
-      });
+      if (hasItems) {
+        this.addItem({
+          icon: '📤',
+          label: '解散 Panel，保留图标在原地',
+          onClick: () => this.panelsCtrl.deletePanel(panelId, { keepIcons: true }),
+        });
+        this.addItem({
+          icon: '🗑',
+          label: '删除 Panel 及其中图标',
+          danger: true,
+          onClick: () => this.panelsCtrl.deletePanel(panelId, { keepIcons: false }),
+        });
+      } else {
+        this.addItem({
+          icon: '🗑',
+          label: '删除此 Panel 栏',
+          danger: true,
+          onClick: () => this.panelsCtrl.deletePanel(panelId, { keepIcons: false }),
+        });
+      }
       this.addSep();
     }
 
