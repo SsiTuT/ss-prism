@@ -1,5 +1,82 @@
-const MAX_PAGE_CHARS = 3600;
+const MAX_PAGE_CHARS = 4200;
 const MAX_SEARCH_RESULTS = 5;
+
+function resolveDeepSeekSearchAuth(aiConfig = {}) {
+  const base = (aiConfig.deepseekSearchBaseUrl || 'https://api.deepseek.com').trim().replace(/\/+$/, '');
+  let key = (aiConfig.deepseekSearchApiKey || '').trim();
+  if (!key && String(aiConfig.baseUrl || '').toLowerCase().includes('deepseek.com')) {
+    key = (aiConfig.apiKey || '').trim();
+  }
+  return { base, key };
+}
+
+export async function searchDeepSeek(query, oriQuestion, aiConfig = {}) {
+  const { base, key } = resolveDeepSeekSearchAuth(aiConfig);
+  if (!key) throw new Error('未填写 DeepSeek Search API Key');
+
+  const count = Math.max(1, Math.min(20, Number(aiConfig.deepseekSearchCount || 5)));
+  const res = await fetch(`${base}/v1/tools/search`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${key}`,
+    },
+    signal: AbortSignal.timeout(12000),
+    body: JSON.stringify({
+      query,
+      ori_question: oriQuestion || query,
+      count,
+      need_content: false,
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`DeepSeek Search HTTP ${res.status}: ${errText.slice(0, 140)}`);
+  }
+
+  const data = await res.json();
+  const list = Array.isArray(data.results) ? data.results : [];
+  return list
+    .sort((a, b) => Number(b.rerank_score || 0) - Number(a.rerank_score || 0))
+    .map((r) => ({
+      title: r.title || r.url || '无标题',
+      url: r.url || '',
+      snippet: r.summary || r.snippet || '',
+      date: r.date ? String(r.date).slice(0, 10) : '',
+      siteName: r.site_name || '',
+    }))
+    .filter((r) => r.url);
+}
+
+export async function fetchDeepSeekUrl(url, aiConfig = {}) {
+  const { base, key } = resolveDeepSeekSearchAuth(aiConfig);
+  if (!key) return null;
+
+  try {
+    const res = await fetch(`${base}/v1/tools/fetch`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${key}`,
+      },
+      signal: AbortSignal.timeout(15000),
+      body: JSON.stringify({ url }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const content = cleanText(data.content || '', MAX_PAGE_CHARS);
+    if (!content) return null;
+    const title = (data.title || url).trim();
+    return {
+      title,
+      url,
+      content: `网页标题: ${title}\n网址: ${url}\n--- Markdown 正文节选 ---\n${content}`,
+    };
+  } catch {
+    return null;
+  }
+}
 
 export function extractUrls(text) {
   const matches = String(text || '').match(/https?:\/\/[^\s<>"'`)\]]+/gi) || [];
@@ -148,14 +225,27 @@ async function searchDdgHtml(query) {
   return items;
 }
 
-export async function buildWebContextForPrompt(prompt, { enableWebSearch = true } = {}) {
+export async function buildWebContextForPrompt(prompt, { enableWebSearch = true, aiConfig = {} } = {}) {
+  if (!enableWebSearch) {
+    return { sources: [], statusLabel: '', contextBlock: '' };
+  }
+
+  const useDeepSeek = aiConfig.webSearchProvider === 'deepseek' && Boolean(resolveDeepSeekSearchAuth(aiConfig).key);
   const urls = extractUrls(prompt);
   const sources = [];
   const blocks = [];
 
-  // 1. Always fetch explicit URLs pasted by the user when web enhancement is enabled
-  if (enableWebSearch && urls.length > 0) {
-    const pages = await Promise.all(urls.map((u) => fetchUrlContext(u)));
+  // 1. Explicit URLs pasted by the user
+  if (urls.length > 0) {
+    const pages = await Promise.all(
+      urls.map(async (u) => {
+        if (useDeepSeek) {
+          const ds = await fetchDeepSeekUrl(u, aiConfig);
+          if (ds) return ds;
+        }
+        return fetchUrlContext(u);
+      })
+    );
     for (const p of pages.filter(Boolean)) {
       sources.push({ title: p.title, url: p.url });
       blocks.push(p.content);
@@ -163,49 +253,63 @@ export async function buildWebContextForPrompt(prompt, { enableWebSearch = true 
     if (blocks.length > 0) {
       return {
         sources,
-        statusLabel: `已读取 ${blocks.length} 个网页`,
+        statusLabel: useDeepSeek ? `DeepSeek 读取 ${blocks.length} 页` : `已读取 ${blocks.length} 个网页`,
         contextBlock:
-          `[以下是插件实时抓取到的网页/仓库内容，请结合这些真实内容回答用户，并附上准确链接]\n\n` +
+          `[以下是实时抓取到的网页/仓库内容，请结合这些真实内容回答用户，并附上准确链接]\n\n` +
           blocks.join('\n\n====================\n\n'),
       };
     }
   }
 
-  // 2. Otherwise perform live web search snippets (never search raw "https://" strings!)
-  if (enableWebSearch) {
-    const searchQuery = prompt
-      .replace(/https?:\/\//gi, ' ')
-      .replace(/[/?#=&]+/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-    if (!searchQuery) return { sources: [], statusLabel: '', contextBlock: '' };
+  // 2. Live web search snippets (never search raw "https://" strings!)
+  const searchQuery = prompt
+    .replace(/https?:\/\//gi, ' ')
+    .replace(/[/?#=&]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!searchQuery) return { sources: [], statusLabel: '', contextBlock: '' };
 
-    let results = [];
+  let results = [];
+  let usedDeepSeekSearch = false;
+
+  if (useDeepSeek) {
+    try {
+      results = await searchDeepSeek(searchQuery, prompt, aiConfig);
+      if (results.length > 0) usedDeepSeekSearch = true;
+    } catch {
+      results = [];
+    }
+  }
+
+  if (!results.length) {
     try {
       results = await searchBingHtml(searchQuery);
     } catch {
       results = [];
     }
-    if (!results.length) {
-      try {
-        results = await searchDdgHtml(searchQuery);
-      } catch {
-        results = [];
-      }
+  }
+  if (!results.length) {
+    try {
+      results = await searchDdgHtml(searchQuery);
+    } catch {
+      results = [];
     }
+  }
 
-    if (results.length > 0) {
-      const formatted = results
-        .map((r, i) => `${i + 1}. ${r.title}\n   链接: ${r.url}\n   摘要: ${r.snippet || '无摘要'}`)
-        .join('\n\n');
-      return {
-        sources: results.map((r) => ({ title: r.title, url: r.url })),
-        statusLabel: `已检索 ${results.length} 条网页`,
-        contextBlock:
-          `[以下是插件刚刚通过联网搜索获取的实时网页摘要，请优先基于这些最新信息总结回答，并在「🐾 推荐直达」中优先使用这些真实链接]\n\n` +
-          formatted,
-      };
-    }
+  if (results.length > 0) {
+    const formatted = results
+      .map((r, i) => {
+        const metaLine = [r.siteName, r.date].filter(Boolean).join(' · ');
+        return `${i + 1}. ${r.title}${metaLine ? ` (${metaLine})` : ''}\n   链接: ${r.url}\n   摘要: ${r.snippet || '无摘要'}`;
+      })
+      .join('\n\n');
+    return {
+      sources: results.map((r) => ({ title: r.title, url: r.url })),
+      statusLabel: usedDeepSeekSearch ? `DeepSeek 检索 ${results.length} 条` : `已检索 ${results.length} 条网页`,
+      contextBlock:
+        `[以下是刚刚通过联网搜索获取的实时网页摘要，请优先基于这些最新信息总结回答，并在「🐾 推荐直达」中优先使用这些真实链接]\n\n` +
+        formatted,
+    };
   }
 
   return { sources: [], statusLabel: '', contextBlock: '' };

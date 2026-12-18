@@ -1,6 +1,7 @@
 import { DEFAULT_SETTINGS, AI_SEARCH_ENGINES, buildAiSystemPrompt, mergeWithDefaults } from '../utils/storage.js';
 import { LAYOUT_PRESETS } from './layout.js';
 import { testAiConnection } from '../services/ai.js';
+import { searchDeepSeek } from '../services/websearch.js';
 import { checkForUpdates, getCurrentVersion } from '../services/updater.js';
 
 const AI_PRESETS = [
@@ -917,6 +918,99 @@ export class SettingsDrawer {
     actionRow.append(saveBtn, saveAsBtn, testBtn);
     formCard.append(actionRow, statusLine);
 
+    // Card 3.5: Web Search Provider (Built-in vs DeepSeek Search & Fetch API)
+    const webProviderCard = document.createElement('div');
+    webProviderCard.className = 'panel-card';
+    webProviderCard.innerHTML = `
+      <div class="panel-card-title"><span>🌐 联网搜索与网页抓取引擎</span></div>
+      <p class="panel-desc">支持免费内置抓取，或接入 DeepSeek Search & Fetch API（自研引擎 + Markdown 抓取，可给任意模型做联网外挂）。</p>
+    `;
+
+    const provField = document.createElement('label');
+    provField.className = 'field';
+    provField.innerHTML = `
+      <span>搜索提供方</span>
+      <select>
+        <option value="builtin">内置免费抓取（Bing / DuckDuckGo + 网页直读）</option>
+        <option value="deepseek">DeepSeek Search & Fetch API（官方自研引擎）</option>
+      </select>
+    `;
+    const provSel = provField.querySelector('select');
+    provSel.value = ai.webSearchProvider || 'builtin';
+    provSel.addEventListener('change', async () => {
+      await this.updateSettings((d) => {
+        d.ai.webSearchProvider = provSel.value;
+      });
+      this.render();
+    });
+    webProviderCard.appendChild(provField);
+
+    if (provSel.value === 'deepseek') {
+      const dsBaseField = document.createElement('label');
+      dsBaseField.className = 'field';
+      dsBaseField.innerHTML = `<span>DeepSeek Search Base URL</span><input type="url" placeholder="https://api.deepseek.com" />`;
+      const dsBaseIn = dsBaseField.querySelector('input');
+      dsBaseIn.value = ai.deepseekSearchBaseUrl || 'https://api.deepseek.com';
+      dsBaseIn.addEventListener('change', async () => {
+        await this.updateSettings((d) => {
+          d.ai.deepseekSearchBaseUrl = dsBaseIn.value.trim() || 'https://api.deepseek.com';
+        });
+      });
+
+      const dsKeyField = document.createElement('label');
+      dsKeyField.className = 'field';
+      dsKeyField.innerHTML = `<span>DeepSeek API Key（若上方模型已是 DeepSeek 官方可留空自动复用）</span><input type="password" placeholder="sk-..." />`;
+      const dsKeyIn = dsKeyField.querySelector('input');
+      dsKeyIn.value = ai.deepseekSearchApiKey || '';
+      dsKeyIn.addEventListener('change', async () => {
+        await this.updateSettings((d) => {
+          d.ai.deepseekSearchApiKey = dsKeyIn.value.trim();
+        });
+      });
+
+      const dsCountRow = document.createElement('div');
+      dsCountRow.className = 'slider-row';
+      const curCount = Number(ai.deepseekSearchCount || 5);
+      dsCountRow.innerHTML = `<span>每次搜索返回条数</span><input type="range" min="3" max="10" step="1" value="${curCount}" /><span class="val">${curCount} 条</span>`;
+      const dsCountIn = dsCountRow.querySelector('input');
+      const dsCountVal = dsCountRow.querySelector('.val');
+      dsCountIn.addEventListener('input', async () => {
+        const v = Number(dsCountIn.value);
+        dsCountVal.textContent = `${v} 条`;
+        await this.updateSettings((d) => {
+          d.ai.deepseekSearchCount = v;
+        });
+      });
+
+      const dsTestStatus = document.createElement('p');
+      dsTestStatus.className = 'panel-desc';
+      dsTestStatus.style.fontFamily = 'var(--font-mono)';
+
+      const dsTestBtn = document.createElement('button');
+      dsTestBtn.type = 'button';
+      dsTestBtn.className = 'btn-ghost';
+      dsTestBtn.textContent = '⚡ 测试 DeepSeek Search 接口';
+      dsTestBtn.addEventListener('click', async () => {
+        dsTestStatus.style.color = 'var(--ctp-sky)';
+        dsTestStatus.textContent = '正在测试 /v1/tools/search ...';
+        try {
+          const res = await searchDeepSeek('DeepSeek', 'DeepSeek', {
+            ...this.getSettings().ai,
+            deepseekSearchBaseUrl: dsBaseIn.value.trim() || 'https://api.deepseek.com',
+            deepseekSearchApiKey: dsKeyIn.value.trim(),
+            deepseekSearchCount: Number(dsCountIn.value || 5),
+          });
+          dsTestStatus.style.color = 'var(--ctp-green)';
+          dsTestStatus.textContent = `✓ 接口连通正常，返回 ${res.length} 条结果`;
+        } catch (err) {
+          dsTestStatus.style.color = 'var(--ctp-red)';
+          dsTestStatus.textContent = `✕ 测试失败：${err.message}`;
+        }
+      });
+
+      webProviderCard.append(dsBaseField, dsKeyField, dsCountRow, dsTestBtn, dsTestStatus);
+    }
+
     // Card 4: AI Answer Card Visual Customization (High-Contrast Readability)
     const aiCardCfg = settings.aiCard || DEFAULT_SETTINGS.aiCard;
     const cardStylePanel = document.createElement('div');
@@ -963,7 +1057,7 @@ export class SettingsDrawer {
     addCardSlider('回答框圆角', 'radius', 8, 30, 1, (v) => `${v}px`);
     addCardSlider('回答框最大高度', 'maxHeightVh', 30, 80, 2, (v) => `${v}vh`);
 
-    this.contentEl.append(profilesCard, presetCard, formCard, cardStylePanel);
+    this.contentEl.append(profilesCard, presetCard, formCard, webProviderCard, cardStylePanel);
   }
 
   renderShortcutsAndBarTab() {

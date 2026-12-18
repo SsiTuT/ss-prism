@@ -334,9 +334,15 @@ export class SearchController {
     let messagesToSend = this.conversationHistory;
     let webLabel = '';
     if (aiCfg.webSearchEnabled !== false) {
-      this.aiMetricsPill.textContent = '🌐 正在联网检索/读取网页...';
+      this.aiMetricsPill.textContent =
+        aiCfg.webSearchProvider === 'deepseek'
+          ? '🌐 DeepSeek 正在检索/抓取...'
+          : '🌐 正在联网检索/读取网页...';
       try {
-        const webCtx = await buildWebContextForPrompt(prompt, { enableWebSearch: true });
+        const webCtx = await buildWebContextForPrompt(prompt, {
+          enableWebSearch: true,
+          aiConfig: aiCfg,
+        });
         if (webCtx.contextBlock) {
           webLabel = webCtx.statusLabel;
           messagesToSend = [
