@@ -114,7 +114,7 @@ export class SearchController {
   syncWebButton() {
     const enabled = this.getSettings().ai?.webSearchEnabled !== false;
     this.aiWebBtn.classList.toggle('active', enabled);
-    this.aiWebBtn.textContent = enabled ? '🌐 联网:开' : '🌐 联网:关';
+    this.aiWebBtn.innerHTML = `${enabled ? '🌐 联网:开' : '🌐 联网:关'} <span class="beta-tag">BETA</span>`;
   }
 
   syncVisualState() {

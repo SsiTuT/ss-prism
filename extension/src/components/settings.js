@@ -922,8 +922,11 @@ export class SettingsDrawer {
     const webProviderCard = document.createElement('div');
     webProviderCard.className = 'panel-card';
     webProviderCard.innerHTML = `
-      <div class="panel-card-title"><span>🌐 联网搜索与网页抓取引擎</span></div>
+      <div class="panel-card-title">
+        <span>🌐 联网搜索与网页抓取引擎 <span class="beta-tag">BETA</span></span>
+      </div>
       <p class="panel-desc">支持免费内置抓取，或接入 DeepSeek Search & Fetch API（自研引擎 + Markdown 抓取，可给任意模型做联网外挂）。</p>
+      <p class="panel-desc" style="color:var(--ctp-yellow);">⚠️ Beta 说明：该功能仍在持续完善中，抓取效果受目标网站访问策略影响。</p>
     `;
 
     const provField = document.createElement('label');
