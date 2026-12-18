@@ -25,13 +25,13 @@
 ### 1. 桌面交互与动态壁纸工作流
 
 <p align="center">
-  <img src="docs/workflow-desktop.jpg" alt="SsPrism 桌面与动态壁纸工作流" width="100%" />
+  <img src="docs/workflow-desktop.svg" alt="SsPrism 桌面与动态壁纸工作流" width="100%" />
 </p>
 
 ### 2. AI 联网增强与多轮对话流程 `BETA`
 
 <p align="center">
-  <img src="docs/workflow-ai.jpg" alt="SsPrism AI 联网增强流程 (Beta)" width="100%" />
+  <img src="docs/workflow-ai.svg" alt="SsPrism AI 联网增强流程 (Beta)" width="100%" />
 </p>
 
 ---
