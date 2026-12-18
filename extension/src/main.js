@@ -87,7 +87,6 @@ function togglePureMode(force) {
 async function bootstrap() {
   settings = await loadSettings();
   applyAppearance();
-  playIntroAnimation(settings.appearance.introStyle || 'stagger');
 
   const wallpaperEngine = new WallpaperEngine(getSettings, updateSettings);
   let shortcutsCtrl = null;
@@ -198,6 +197,7 @@ async function bootstrap() {
     onTogglePure: () => togglePureMode(),
   });
 
+  statusBar.init();
   searchCtrl.init();
   shortcutsCtrl.init();
   launchpadCtrl.init();
@@ -205,8 +205,8 @@ async function bootstrap() {
   widgetsCtrl.init();
   layoutCtrl.init();
   drawer.init();
-  statusBar.init();
   ctxMenu.init();
+  playIntroAnimation(settings.appearance.introStyle || 'stagger');
   await wallpaperEngine.init();
 
   // Silent daily GitHub Release update check

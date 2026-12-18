@@ -7,20 +7,23 @@ function buildFaviconCandidates(urlStr, customIcon) {
   if (customIcon) list.push({ url: customIcon, isNativeCache: false });
   try {
     const u = new URL(urlStr);
+    // Prefer real online favicons first so unvisited sites on a fresh browser profile
+    // don't get stuck on Chromium's 64x64 generic grey globe placeholder.
+    list.push({ url: `${u.origin}/favicon.ico`, isNativeCache: false });
+    list.push({ url: `https://favicon.im/${encodeURIComponent(u.hostname)}?larger=true`, isNativeCache: false });
+    list.push({ url: `https://www.google.com/s2/favicons?sz=64&domain_url=${encodeURIComponent(u.origin)}`, isNativeCache: false });
+    list.push({ url: `https://icons.duckduckgo.com/ip3/${encodeURIComponent(u.hostname)}.ico`, isNativeCache: false });
     const isChromiumExt =
       typeof chrome !== 'undefined' &&
       Boolean(chrome.runtime?.getURL) &&
       !navigator.userAgent.includes('Firefox');
     if (isChromiumExt) {
+      // Keep Chromium's local /_favicon/ cache as the final offline fallback before the letter badge
       list.push({
         url: chrome.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(u.href)}&size=64`),
         isNativeCache: true,
       });
     }
-    list.push({ url: `${u.origin}/favicon.ico`, isNativeCache: false });
-    list.push({ url: `https://favicon.im/${encodeURIComponent(u.hostname)}?larger=true`, isNativeCache: false });
-    list.push({ url: `https://www.google.com/s2/favicons?sz=64&domain_url=${encodeURIComponent(u.origin)}`, isNativeCache: false });
-    list.push({ url: `https://icons.duckduckgo.com/ip3/${encodeURIComponent(u.hostname)}.ico`, isNativeCache: false });
   } catch {
     // Invalid URL — rely on customIcon or letter fallback
   }
@@ -150,8 +153,8 @@ export class ShortcutsController {
     const searchEl = document.getElementById('search-container');
     const searchRect = searchEl?.getBoundingClientRect();
     const baseTop = searchRect && searchRect.bottom > 0
-      ? searchRect.bottom + 48
-      : Math.round(window.innerHeight * 0.28);
+      ? searchRect.bottom + 64
+      : Math.round(window.innerHeight * 0.30);
 
     const row = Math.floor(index / cols);
     const col = index % cols;
