@@ -110,7 +110,11 @@ html, body {
   mix-blend-mode: overlay;
 }
 
-/* Custom Scrollbar */
+/* Custom Scrollbar (Chromium + Firefox) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(205, 214, 244, 0.24) transparent;
+}
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

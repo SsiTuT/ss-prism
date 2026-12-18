@@ -37,12 +37,12 @@ function createSep() {
 }
 
 export class StatusBar {
-  constructor({ getSettings, wallpaperEngine, onOpenTab, onTogglePure, onToggleWebInteractive }) {
+  constructor({ getSettings, wallpaperEngine, onOpenTab, onTogglePure }) {
     this.getSettings = getSettings;
     this.wallpaperEngine = wallpaperEngine;
     this.onOpenTab = onOpenTab;
     this.onTogglePure = onTogglePure;
-    this.onToggleWebInteractive = onToggleWebInteractive;
+    this.updateInfo = null;
     this.el = document.getElementById('status-bar');
     this.row1 = document.getElementById('status-row-primary');
     this.row2 = document.getElementById('status-row-secondary');
@@ -215,10 +215,21 @@ export class StatusBar {
           colorClass: 'sb-teal sb-bm-seg',
           extraHtml: `<svg viewBox="0 0 24 24" width="12.5" height="12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>`,
           text: '书签',
-          title: '打开 Edge 书签管理 (Ctrl+B)',
+          title: '打开书签管理 (Ctrl+B)',
           onClick: () => this.onOpenTab('bookmarks'),
         })
       );
+      if (this.updateInfo?.hasUpdate) {
+        r1.push(
+          createSegment({
+            colorClass: 'sb-green',
+            icon: '↑',
+            text: `v${this.updateInfo.latestVersion}`,
+            title: `发现新版本 v${this.updateInfo.latestVersion}，点击前往下载更新`,
+            onClick: () => window.open(this.updateInfo.releaseUrl, '_blank', 'noopener,noreferrer'),
+          })
+        );
+      }
     }
 
     if (sb.showProgress) {

@@ -1,5 +1,6 @@
 import { loadSettings, saveSettings } from './utils/storage.js';
 import { playIntroAnimation } from './utils/intro.js';
+import { checkForUpdates } from './services/updater.js';
 import { WallpaperEngine } from './services/wallpaper.js';
 import { StatusBar } from './components/statusbar.js';
 import { SearchController } from './components/search.js';
@@ -156,13 +157,6 @@ async function bootstrap() {
     wallpaperEngine,
     onOpenTab: (tab) => drawer?.open(tab),
     onTogglePure: () => togglePureMode(),
-    onToggleWebInteractive: async () => {
-      await updateSettings((d) => {
-        d.webInteractive = !d.webInteractive;
-      });
-      applyAppearance();
-      statusBar.render();
-    },
   });
 
   drawer = new SettingsDrawer({
@@ -214,6 +208,14 @@ async function bootstrap() {
   statusBar.init();
   ctxMenu.init();
   await wallpaperEngine.init();
+
+  // Silent daily GitHub Release update check
+  checkForUpdates(false).then((info) => {
+    if (info?.hasUpdate) {
+      statusBar.updateInfo = info;
+      statusBar.render();
+    }
+  });
 
   // Corner controls
   document.getElementById('ctrl-prev').addEventListener('click', () => wallpaperEngine.stepWallpaper(-1));

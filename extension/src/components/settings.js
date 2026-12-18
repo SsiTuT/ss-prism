@@ -1,6 +1,7 @@
 import { DEFAULT_SETTINGS, AI_SEARCH_ENGINES, buildAiSystemPrompt, mergeWithDefaults } from '../utils/storage.js';
 import { LAYOUT_PRESETS } from './layout.js';
 import { testAiConnection } from '../services/ai.js';
+import { checkForUpdates, getCurrentVersion } from '../services/updater.js';
 
 const AI_PRESETS = [
   { name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', price: 0.6 },
@@ -159,6 +160,18 @@ export class SettingsDrawer {
     importBtn.textContent = '导入本地视频 / 图片';
     importBtn.addEventListener('click', () => fileInput.click());
 
+    const dirFallbackInput = document.createElement('input');
+    dirFallbackInput.type = 'file';
+    dirFallbackInput.multiple = true;
+    dirFallbackInput.setAttribute('webkitdirectory', '');
+    dirFallbackInput.className = 'hidden';
+    dirFallbackInput.addEventListener('change', async () => {
+      if (dirFallbackInput.files?.length) {
+        await this.wallpaperEngine.importLocalFiles(dirFallbackInput.files);
+      }
+      dirFallbackInput.value = '';
+    });
+
     const pickDirBtn = document.createElement('button');
     pickDirBtn.type = 'button';
     pickDirBtn.className = 'btn-ghost';
@@ -168,6 +181,10 @@ export class SettingsDrawer {
       ? '更换壁纸文件夹'
       : '选择壁纸文件夹';
     pickDirBtn.addEventListener('click', async () => {
+      if (!('showDirectoryPicker' in window)) {
+        dirFallbackInput.click();
+        return;
+      }
       try {
         if (snap.folderNeedsPermission) await this.wallpaperEngine.refreshFolderItems(true);
         else await this.wallpaperEngine.pickLocalDirectory();
@@ -176,7 +193,7 @@ export class SettingsDrawer {
       }
     });
 
-    localBtns.append(fileInput, importBtn, pickDirBtn);
+    localBtns.append(fileInput, dirFallbackInput, importBtn, pickDirBtn);
     if (snap.folderLinked) {
       const unlinkBtn = document.createElement('button');
       unlinkBtn.type = 'button';
@@ -1305,6 +1322,63 @@ export class SettingsDrawer {
     wgRow.append(addTodoBtn, addNoteBtn, addCdBtn);
     widgetsCard.appendChild(wgRow);
 
-    this.contentEl.append(sbCard, layoutCard, panelsCard, widgetsCard, snapCard, backupCard);
+    // Version & Auto-Update Checker Card
+    const updateCard = document.createElement('div');
+    updateCard.className = 'panel-card';
+    const curVer = getCurrentVersion();
+    updateCard.innerHTML = `
+      <div class="panel-card-title">
+        <span>版本与更新检查</span>
+        <span style="font-family:var(--font-mono);font-size:11px;color:var(--ctp-sky);">v${curVer}</span>
+      </div>
+      <p class="panel-desc">自动检测 GitHub Releases 新版本（每 24 小时静默检查一次）。</p>
+    `;
+    const updateStatus = document.createElement('p');
+    updateStatus.className = 'panel-desc';
+    updateStatus.style.fontFamily = 'var(--font-mono)';
+
+    const updateBtns = document.createElement('div');
+    updateBtns.className = 'btn-row';
+    const checkBtn = document.createElement('button');
+    checkBtn.type = 'button';
+    checkBtn.className = 'btn-primary';
+    checkBtn.textContent = '↻ 检查更新';
+    checkBtn.addEventListener('click', async () => {
+      updateStatus.style.color = 'var(--ctp-sky)';
+      updateStatus.textContent = '正在检查 GitHub 最新版本...';
+      const info = await checkForUpdates(true);
+      if (!info.ok) {
+        updateStatus.style.color = 'var(--ctp-red)';
+        updateStatus.textContent = `检查失败：${info.error}`;
+      } else if (info.hasUpdate) {
+        updateStatus.style.color = 'var(--ctp-green)';
+        updateStatus.textContent = `🎉 发现新版本 v${info.latestVersion}！点击右侧前往下载更新`;
+        const dlBtn = document.createElement('button');
+        dlBtn.type = 'button';
+        dlBtn.className = 'btn-primary';
+        dlBtn.textContent = `下载 v${info.latestVersion}`;
+        dlBtn.addEventListener('click', () => window.open(info.releaseUrl, '_blank', 'noopener,noreferrer'));
+        if (!updateBtns.querySelector('.dl-new-ver')) {
+          dlBtn.classList.add('dl-new-ver');
+          updateBtns.appendChild(dlBtn);
+        }
+      } else {
+        updateStatus.style.color = 'var(--ctp-green)';
+        updateStatus.textContent = `✓ 当前已是最新版本 (v${info.currentVersion})`;
+      }
+    });
+
+    const repoBtn = document.createElement('button');
+    repoBtn.type = 'button';
+    repoBtn.className = 'btn-ghost';
+    repoBtn.textContent = '★ GitHub 发布页';
+    repoBtn.addEventListener('click', () => {
+      window.open('https://github.com/SsiTuT/ss-prism/releases', '_blank', 'noopener,noreferrer');
+    });
+
+    updateBtns.append(checkBtn, repoBtn);
+    updateCard.append(updateBtns, updateStatus);
+
+    this.contentEl.append(sbCard, layoutCard, panelsCard, widgetsCard, snapCard, backupCard, updateCard);
   }
 }

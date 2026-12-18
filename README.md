@@ -2,13 +2,14 @@
 
 # ◈ SsPrism
 
-**高颜值毛玻璃与动态壁纸 Microsoft Edge 新标签页**
+**高颜值毛玻璃与动态壁纸浏览器新标签页（支持 Edge / Chrome / Firefox）**
 
-支持本地视频与 Wallpaper Engine 动态壁纸 · 真实磨砂质感 · 自由桌面与自定义 Panel · 应用启动台 · Edge 书签联动 · 多轮 AI 搜索
+支持本地视频与 Wallpaper Engine 动态壁纸 · 真实磨砂质感 · 自由桌面与自定义 Panel · 应用启动台 · 书签联动 · 多轮 AI 搜索
 
-![Edge](https://img.shields.io/badge/Microsoft%20Edge-Manifest%20V3-0078D7?style=flat-square&logo=microsoftedge&logoColor=white)
+![Edge](https://img.shields.io/badge/Microsoft%20Edge-Supported-0078D7?style=flat-square&logo=microsoftedge&logoColor=white)
+![Chrome](https://img.shields.io/badge/Google%20Chrome-Supported-4285F4?style=flat-square&logo=googlechrome&logoColor=white)
+![Firefox](https://img.shields.io/badge/Firefox-Supported-FF7139?style=flat-square&logo=firefoxbrowser&logoColor=white)
 ![Style](https://img.shields.io/badge/Theme-Catppuccin%20Mocha-b4befe?style=flat-square)
-![Mode](https://img.shields.io/badge/Wallpaper-Video%20%7C%20Web%20%7C%20Aurora-89dceb?style=flat-square)
 
 </div>
 
@@ -30,13 +31,17 @@
 
 ## 🚀 安装与启用
 
-### 第一步：在 Edge 浏览器中加载扩展
+前往本仓库的 [**Releases 页面**](https://github.com/SsiTuT/ss-prism/releases) 下载对应浏览器的压缩包（或直接克隆本仓库）：
 
-1. 下载本仓库代码并解压到本地目录（或使用 `git clone https://github.com/SsiTuT/ss-prism.git`）。
-2. 打开 Microsoft Edge，在地址栏输入并访问：`edge://extensions`
-3. 打开页面中的 **开发人员模式** 开关。
-4. 点击 **加载解压缩的扩展**，选择本项目中的 `extension` 文件夹。
-5. 新建一个标签页，即可开始使用 **SsPrism**。
+### Microsoft Edge / Google Chrome（通用，零改动）
+1. 下载 `ssprism-chromium-v*.zip` 并解压到本地文件夹（或使用仓库内的 `extension/` 文件夹）。
+2. 地址栏打开 `edge://extensions`（Edge）或 `chrome://extensions`（Chrome）。
+3. 开启 **开发人员模式 / 开发者模式**。
+4. 点击 **加载解压缩的扩展**，选择解压后的文件夹，新建标签页即可使用。
+
+### Mozilla Firefox
+1. 下载 `ssprism-firefox-v*.zip`（已内置 Firefox Manifest 适配）。
+2. 地址栏打开 `about:debugging#/runtime/this-firefox` → **临时载入附加组件**，选择压缩包或解压后的 `manifest.json`（或通过 Firefox AMO 安装正式签名版）。
 
 ### 第二步：使用动态壁纸（两种方式自由选择）
 
