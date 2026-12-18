@@ -1,4 +1,5 @@
 import { streamAiCompletion, renderSimpleMarkdown } from '../services/ai.js';
+import { buildWebContextForPrompt } from '../services/websearch.js';
 
 export const SEARCH_ENGINES = [
   { id: 'google', name: 'Google', icon: 'G', tag: 'WEB', url: 'https://www.google.com/search?q=' },
@@ -27,6 +28,7 @@ export class SearchController {
     this.aiModelLabel = document.getElementById('ai-model-label');
     this.aiMetricsPill = document.getElementById('ai-metrics-pill');
     this.aiBody = document.getElementById('ai-card-body');
+    this.aiWebBtn = document.getElementById('ai-web-btn');
     this.aiClearBtn = document.getElementById('ai-clear-btn');
     this.aiCopyBtn = document.getElementById('ai-copy-btn');
     this.aiStopBtn = document.getElementById('ai-stop-btn');
@@ -78,6 +80,13 @@ export class SearchController {
     this.submitBtn.addEventListener('click', () => this.execute());
     this.aiCloseBtn.addEventListener('click', () => this.closeAiCard());
     this.aiClearBtn.addEventListener('click', () => this.clearConversation());
+    this.aiWebBtn.addEventListener('click', async () => {
+      await this.updateSettings((d) => {
+        d.ai.webSearchEnabled = !(d.ai.webSearchEnabled !== false);
+      });
+      this.syncWebButton();
+    });
+    this.syncWebButton();
     this.aiStopBtn.addEventListener('click', () => {
       if (this.abortController) this.abortController.abort();
     });
@@ -100,6 +109,12 @@ export class SearchController {
     this.followupInput.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') this.closeAiCard();
     });
+  }
+
+  syncWebButton() {
+    const enabled = this.getSettings().ai?.webSearchEnabled !== false;
+    this.aiWebBtn.classList.toggle('active', enabled);
+    this.aiWebBtn.textContent = enabled ? '🌐 联网:开' : '🌐 联网:关';
   }
 
   syncVisualState() {
@@ -315,16 +330,39 @@ export class SearchController {
     this.conversationHistory.push({ role: 'user', content: prompt });
     this.renderConversation('');
 
+    // Optional client-side web search / URL & GitHub reader
+    let messagesToSend = this.conversationHistory;
+    let webLabel = '';
+    if (aiCfg.webSearchEnabled !== false) {
+      this.aiMetricsPill.textContent = '🌐 正在联网检索/读取网页...';
+      try {
+        const webCtx = await buildWebContextForPrompt(prompt, { enableWebSearch: true });
+        if (webCtx.contextBlock) {
+          webLabel = webCtx.statusLabel;
+          messagesToSend = [
+            ...this.conversationHistory.slice(0, -1),
+            {
+              role: 'user',
+              content: `${prompt}\n\n${webCtx.contextBlock}`,
+            },
+          ];
+        }
+      } catch {
+        // Proceed without web context if network lookup fails
+      }
+    }
+
     let liveAnswer = '';
     try {
       await streamAiCompletion({
-        messages: this.conversationHistory,
+        messages: messagesToSend,
         aiConfig: aiCfg,
         signal: this.abortController.signal,
         onChunk: (text, live) => {
           liveAnswer = text;
           this.lastRawResponse = text;
-          this.aiMetricsPill.textContent = `${live.elapsedSec.toFixed(1)}s · ${live.tokPerSec} tok/s · 第 ${Math.ceil(this.conversationHistory.length / 2)} 轮`;
+          const webTag = webLabel ? `🌐 ${webLabel} · ` : '';
+          this.aiMetricsPill.textContent = `${webTag}${live.elapsedSec.toFixed(1)}s · ${live.tokPerSec} tok/s`;
           this.renderConversation(text);
         },
         onComplete: async (text, metrics) => {
@@ -332,7 +370,8 @@ export class SearchController {
           this.lastRawResponse = text;
           this.conversationHistory.push({ role: 'assistant', content: text });
           this.renderConversation(null);
-          this.aiMetricsPill.textContent = `${metrics.elapsedSec}s · ${metrics.tokPerSec} tok/s · ${metrics.tokens} tok`;
+          const webTag = webLabel ? `🌐 ${webLabel} · ` : '';
+          this.aiMetricsPill.textContent = `${webTag}${metrics.elapsedSec}s · ${metrics.tokPerSec} tok/s · ${metrics.tokens} tok`;
           const todayKey = new Date().toISOString().slice(0, 10);
           await this.updateSettings((draft) => {
             const prevToday = draft.aiMetrics.todayDate === todayKey ? Number(draft.aiMetrics.todayCost || 0) : 0;

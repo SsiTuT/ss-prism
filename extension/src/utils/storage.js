@@ -84,6 +84,7 @@ export const DEFAULT_SETTINGS = {
     apiKey: '',
     model: 'gpt-4o-mini',
     searchEngine: 'google',
+    webSearchEnabled: true,
     systemPrompt: buildAiSystemPrompt('google'),
     pricePerMillion: 0.6,
     extraHeaders: '',
