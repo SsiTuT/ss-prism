@@ -244,7 +244,75 @@ export class SettingsDrawer {
       this.onAppearanceChanged();
     });
 
-    playCard.append(volRow, rotField, favOnlyRow, webInterRow);
+    // Wallpaper Fit & Position Controls
+    const app = settings.appearance;
+    const fitField = document.createElement('label');
+    fitField.className = 'field';
+    fitField.innerHTML = `
+      <span>壁纸显示方式（填充 / 适应 / 拉伸 / 平铺 / 居中）</span>
+      <select>
+        <option value="cover">填充裁切（推荐 · 铺满无黑边）</option>
+        <option value="contain">适应屏幕（完整显示不裁切）</option>
+        <option value="fill">拉伸铺满（按屏幕比例拉伸）</option>
+        <option value="tile">平铺重复（适合纹理/小图）</option>
+        <option value="none">原始大小居中</option>
+      </select>
+    `;
+    const fitSel = fitField.querySelector('select');
+    fitSel.value = app.wallpaperFit || 'cover';
+    fitSel.addEventListener('change', async () => {
+      await this.updateSettings((d) => {
+        d.appearance.wallpaperFit = fitSel.value;
+      });
+      this.onAppearanceChanged();
+    });
+
+    const posXRow = document.createElement('div');
+    posXRow.className = 'slider-row';
+    posXRow.innerHTML = `<span>水平位置</span><input type="range" min="0" max="100" step="1" value="${app.wallpaperPosX ?? 50}" /><span class="val">${app.wallpaperPosX ?? 50}%</span>`;
+    const posXIn = posXRow.querySelector('input');
+    const posXVal = posXRow.querySelector('.val');
+    posXIn.addEventListener('input', async () => {
+      const v = Number(posXIn.value);
+      posXVal.textContent = `${v}%`;
+      await this.updateSettings((d) => {
+        d.appearance.wallpaperPosX = v;
+      });
+      this.onAppearanceChanged();
+    });
+
+    const posYRow = document.createElement('div');
+    posYRow.className = 'slider-row';
+    posYRow.innerHTML = `<span>垂直位置</span><input type="range" min="0" max="100" step="1" value="${app.wallpaperPosY ?? 50}" /><span class="val">${app.wallpaperPosY ?? 50}%</span>`;
+    const posYIn = posYRow.querySelector('input');
+    const posYVal = posYRow.querySelector('.val');
+    posYIn.addEventListener('input', async () => {
+      const v = Number(posYIn.value);
+      posYVal.textContent = `${v}%`;
+      await this.updateSettings((d) => {
+        d.appearance.wallpaperPosY = v;
+      });
+      this.onAppearanceChanged();
+    });
+
+    const resetPosBtn = document.createElement('button');
+    resetPosBtn.type = 'button';
+    resetPosBtn.className = 'bm-mini-btn';
+    resetPosBtn.style.alignSelf = 'flex-end';
+    resetPosBtn.textContent = '重置居中 (50% / 50%)';
+    resetPosBtn.addEventListener('click', async () => {
+      posXIn.value = '50';
+      posYIn.value = '50';
+      posXVal.textContent = '50%';
+      posYVal.textContent = '50%';
+      await this.updateSettings((d) => {
+        d.appearance.wallpaperPosX = 50;
+        d.appearance.wallpaperPosY = 50;
+      });
+      this.onAppearanceChanged();
+    });
+
+    playCard.append(volRow, rotField, favOnlyRow, webInterRow, fitField, posXRow, posYRow, resetPosBtn);
 
     // Card 4: Wallpaper Library Grid with Search + Filter Tag Chips + Favorites Pinning
     const favCount = snap.allPlayable.filter((x) => this.wallpaperEngine.isFavorite(x.id)).length;

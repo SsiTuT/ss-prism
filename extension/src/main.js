@@ -46,6 +46,12 @@ function applyAppearance() {
   root.style.setProperty('--grid-cols', String(app.gridColumns || 8));
   root.style.setProperty('--dock-icon-size', `${app.dockIconSize || 58}px`);
 
+  const wpFit = app.wallpaperFit || 'cover';
+  root.style.setProperty('--wp-fit', wpFit === 'tile' ? 'cover' : wpFit);
+  root.style.setProperty('--wp-pos-x', `${app.wallpaperPosX ?? 50}%`);
+  root.style.setProperty('--wp-pos-y', `${app.wallpaperPosY ?? 50}%`);
+  document.body.classList.toggle('wp-fit-tile', wpFit === 'tile');
+
   const [cr, cg, cb] = hexToRgbTuple(card.bgColor || '#121422');
   root.style.setProperty('--ai-card-bg', `rgba(${cr}, ${cg}, ${cb}, ${card.bgAlpha ?? 0.84})`);
   root.style.setProperty('--ai-card-text', card.textColor || '#f3f6ff');

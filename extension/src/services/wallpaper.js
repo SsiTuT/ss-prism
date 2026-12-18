@@ -464,7 +464,8 @@ export class WallpaperEngine {
     const prevSlot = this.activeSlot === 'a' ? this.slotA : this.slotB;
 
     nextSlot.innerHTML = '';
-    nextSlot.classList.remove('is-web');
+    nextSlot.classList.remove('is-web', 'is-image');
+    nextSlot.style.backgroundImage = '';
     this.activeVideo = null;
 
     if (item.type === 'aurora') {
@@ -532,6 +533,8 @@ export class WallpaperEngine {
         },
         { once: true }
       );
+      nextSlot.classList.add('is-image');
+      nextSlot.style.backgroundImage = `url("${mediaUrl}")`;
       nextSlot.appendChild(img);
     }
 
