@@ -2,14 +2,34 @@ import { computeAndRenderAlignment, clearAlignmentGuides } from '../utils/align.
 
 const SNAP_RADIUS_PX = 22;
 
-function resolveFavicon(urlStr, customIcon) {
-  if (customIcon) return customIcon;
+function buildFaviconCandidates(urlStr, customIcon) {
+  const list = [];
+  if (customIcon) list.push({ url: customIcon, isNativeCache: false });
   try {
     const u = new URL(urlStr);
-    return `https://www.google.com/s2/favicons?sz=64&domain_url=${encodeURIComponent(u.origin)}`;
+    const isChromiumExt =
+      typeof chrome !== 'undefined' &&
+      Boolean(chrome.runtime?.getURL) &&
+      !navigator.userAgent.includes('Firefox');
+    if (isChromiumExt) {
+      list.push({
+        url: chrome.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(u.href)}&size=64`),
+        isNativeCache: true,
+      });
+    }
+    list.push({ url: `${u.origin}/favicon.ico`, isNativeCache: false });
+    list.push({ url: `https://favicon.im/${encodeURIComponent(u.hostname)}?larger=true`, isNativeCache: false });
+    list.push({ url: `https://www.google.com/s2/favicons?sz=64&domain_url=${encodeURIComponent(u.origin)}`, isNativeCache: false });
+    list.push({ url: `https://icons.duckduckgo.com/ip3/${encodeURIComponent(u.hostname)}.ico`, isNativeCache: false });
   } catch {
-    return '';
+    // Invalid URL — rely on customIcon or letter fallback
   }
+  return list;
+}
+
+function resolveFavicon(urlStr, customIcon) {
+  const candidates = buildFaviconCandidates(urlStr, customIcon);
+  return candidates[0]?.url || '';
 }
 
 function compressImageToDataUrl(file, maxSize = 160) {
@@ -205,18 +225,33 @@ export class ShortcutsController {
     fallback.className = 'shortcut-fallback hidden';
     fallback.textContent = (item.name || '?').slice(0, 1).toUpperCase();
 
-    const src = resolveFavicon(item.url, item.icon);
-    if (src) {
-      img.src = src;
-      img.alt = item.name;
-      img.addEventListener('error', () => {
-        img.classList.add('hidden');
-        fallback.classList.remove('hidden');
-      });
-    } else {
+    const candidates = buildFaviconCandidates(item.url, item.icon);
+    if (!candidates.length) {
       img.classList.add('hidden');
       fallback.classList.remove('hidden');
+      return [img, fallback];
     }
+
+    let idx = 0;
+    const tryNext = () => {
+      idx += 1;
+      if (idx < candidates.length) {
+        img.src = candidates[idx].url;
+      } else {
+        img.classList.add('hidden');
+        fallback.classList.remove('hidden');
+      }
+    };
+
+    img.alt = item.name;
+    img.addEventListener('error', tryNext);
+    img.addEventListener('load', () => {
+      // Chromium /_favicon/ returns a 16x16 generic globe when unvisited; upgrade via online sources
+      if (candidates[idx]?.isNativeCache && img.naturalWidth <= 16 && idx + 1 < candidates.length) {
+        tryNext();
+      }
+    });
+    img.src = candidates[0].url;
     return [img, fallback];
   }
 

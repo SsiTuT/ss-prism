@@ -1,10 +1,21 @@
-function faviconFor(urlStr) {
+function faviconCandidatesFor(urlStr) {
+  const list = [];
   try {
     const u = new URL(urlStr);
-    return `https://www.google.com/s2/favicons?sz=32&domain_url=${encodeURIComponent(u.origin)}`;
+    const isChromiumExt =
+      typeof chrome !== 'undefined' &&
+      Boolean(chrome.runtime?.getURL) &&
+      !navigator.userAgent.includes('Firefox');
+    if (isChromiumExt) {
+      list.push(chrome.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(u.href)}&size=32`));
+    }
+    list.push(`${u.origin}/favicon.ico`);
+    list.push(`https://favicon.im/${encodeURIComponent(u.hostname)}`);
+    list.push(`https://www.google.com/s2/favicons?sz=32&domain_url=${encodeURIComponent(u.origin)}`);
   } catch {
-    return '';
+    // Ignore
   }
+  return list;
 }
 
 export class BookmarksController {
@@ -295,8 +306,14 @@ export class BookmarksController {
           a.href = bm.url;
           a.title = bm.url;
           const img = document.createElement('img');
-          img.src = faviconFor(bm.url);
+          const favList = faviconCandidatesFor(bm.url);
+          let favIdx = 0;
           img.loading = 'lazy';
+          img.addEventListener('error', () => {
+            favIdx += 1;
+            if (favIdx < favList.length) img.src = favList[favIdx];
+          });
+          if (favList.length) img.src = favList[0];
           const label = document.createElement('span');
           label.textContent = bm.title || bm.url;
           a.append(img, label);
