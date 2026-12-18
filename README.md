@@ -9,6 +9,7 @@
 ![Edge](https://img.shields.io/badge/Microsoft%20Edge-Supported-0078D7?style=flat-square&logo=microsoftedge&logoColor=white)
 ![Chrome](https://img.shields.io/badge/Google%20Chrome-Supported-4285F4?style=flat-square&logo=googlechrome&logoColor=white)
 ![Firefox](https://img.shields.io/badge/Firefox-Supported-FF7139?style=flat-square&logo=firefoxbrowser&logoColor=white)
+![Platform](https://img.shields.io/badge/OS-Windows%20%7C%20Linux-a6e3a1?style=flat-square)
 ![Style](https://img.shields.io/badge/Theme-Catppuccin%20Mocha-b4befe?style=flat-square)
 
 </div>
@@ -48,10 +49,10 @@
 - **方式一：直接导入本地壁纸**
   - 点击右下角 **⚙** 打开设置 → **壁纸库**，可直接 **导入本地视频/图片**，或点击 **选择壁纸文件夹** 授权本地壁纸目录。
 
-- **方式二：联动 Steam Wallpaper Engine（可选）**
+- **方式二：联动 Steam Wallpaper Engine（可选，支持 Windows & Linux）**
   - 进入本项目的 `local-helper` 文件夹：
-    - 临时体验：双击运行 `start-helper.bat`
-    - 开机静默自启（配置一次后无需手动启动）：双击运行 `install-autostart.bat`（如需取消自启，运行 `uninstall-autostart.bat`）
+    - **Windows**：双击 `start-helper.bat` 临时启动，或双击 `install-autostart.bat` 设为开机静默自启（取消运行 `uninstall-autostart.bat`）。
+    - **Linux**：运行 `chmod +x *.sh && ./start-helper.sh` 临时启动，或运行 `./install-autostart.sh` 注册 `systemd --user` / XDG 开机自启（取消运行 `./uninstall-autostart.sh`，自动支持原生、Flatpak 与 Snap 版 Steam 目录）。
   - 服务启动后，在扩展 **壁纸库** 中点击 **刷新 / 重连服务**，即可自动读取本地 Wallpaper Engine 壁纸库并流畅播放。
 
 ---

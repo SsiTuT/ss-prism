@@ -93,6 +93,8 @@ function detectSteamPaths() {
   } else {
     candidates.add(path.join(os.homedir(), '.local', 'share', 'Steam'));
     candidates.add(path.join(os.homedir(), '.steam', 'steam'));
+    candidates.add(path.join(os.homedir(), '.var', 'app', 'com.valvesoftware.Steam', '.local', 'share', 'Steam'));
+    candidates.add(path.join(os.homedir(), 'snap', 'steam', 'common', '.local', 'share', 'Steam'));
   }
 
   const libraryRoots = new Map();
