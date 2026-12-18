@@ -114,14 +114,7 @@ export const DEFAULT_SETTINGS = {
     todayDate: '',
     lastTokens: 0,
   },
-  shortcuts: [
-    { id: 'sc-1', name: 'Bilibili', url: 'https://www.bilibili.com', icon: '' },
-    { id: 'sc-2', name: 'GitHub', url: 'https://github.com', icon: '' },
-    { id: 'sc-3', name: 'YouTube', url: 'https://www.youtube.com', icon: '' },
-    { id: 'sc-4', name: 'DeepSeek', url: 'https://chat.deepseek.com', icon: '' },
-    { id: 'sc-5', name: 'Google', url: 'https://www.google.com', icon: '' },
-    { id: 'sc-6', name: 'X / Twitter', url: 'https://x.com', icon: '' },
-  ],
+  shortcuts: [],
   dock: [
     { id: 'dk-1', name: 'Bilibili', url: 'https://www.bilibili.com', icon: '' },
     { id: 'dk-2', name: 'GitHub', url: 'https://github.com', icon: '' },
