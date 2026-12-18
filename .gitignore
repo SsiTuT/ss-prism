@@ -1,5 +1,7 @@
-# Build outputs & local user helper config
+# Build outputs, store drafts & local helper config
 dist/
+store-assets/
+build-release.ps1
 local-helper/helper-config.json
 .DS_Store
 Thumbs.db

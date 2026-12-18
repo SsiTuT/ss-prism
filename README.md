@@ -1,38 +1,75 @@
-# SsPrism — 动态壁纸与极客新标签页
+<div align="center">
 
-融合 **Wallpaper Engine 动态壁纸（方案 A + 方案 B）**、**Catppuccin Mocha 毛玻璃状态栏**、**自定义 Panel & 桌面便签**、**macOS 风格启动台**、**Edge 书签管理** 与 **多轮 AI 联网双模搜索** 的 Microsoft Edge 扩展。
+# ◈ SsPrism
 
-## 目录结构
+**高颜值毛玻璃与动态壁纸 Microsoft Edge 新标签页**
 
-- `extension/` — Edge Manifest V3 扩展本体（开箱即用，支持纯前端方案 A）
-- `local-helper/` — 零依赖 Node.js 本地轻量服务（方案 B，自动扫描 Steam `431960` 目录并支持 HTTP Range 流式播放）
+支持本地视频与 Wallpaper Engine 动态壁纸 · 真实磨砂质感 · 自由桌面与自定义 Panel · 应用启动台 · Edge 书签联动 · 多轮 AI 搜索
 
-## 1. 在 Edge 中安装扩展
+![Edge](https://img.shields.io/badge/Microsoft%20Edge-Manifest%20V3-0078D7?style=flat-square&logo=microsoftedge&logoColor=white)
+![Style](https://img.shields.io/badge/Theme-Catppuccin%20Mocha-b4befe?style=flat-square)
+![Mode](https://img.shields.io/badge/Wallpaper-Video%20%7C%20Web%20%7C%20Aurora-89dceb?style=flat-square)
 
-1. 打开 Edge 浏览器，在地址栏输入 `edge://extensions`
-2. 打开右上角 **开发人员模式**
-3. 点击 **加载解压缩的扩展**，选择本项目的 `extension` 文件夹
-4. 新建一个标签页即可看到效果
+</div>
 
-## 2. 使用动态壁纸（方案 A + B 结合）
+---
 
-### 方案 A：纯浏览器使用（无需后台）
-点击右下角 **⚙ 设置** → **壁纸库**：
-- **导入本地视频 / 图片**：支持 MP4 / WebM / 图片，持久缓存在浏览器中。
-- **选择壁纸文件夹**：直接授权一次本地 Wallpaper Engine 目录（`...\steamapps\workshop\content\431960`）。
+## ✨ 核心特性
 
-### 方案 B：本地轻量服务（自动扫描 431960）
-- 临时启动：双击 `local-helper/start-helper.bat`
-- 开机静默自启（配置一次永久生效）：双击 `local-helper/install-autostart.bat`（如需取消，运行 `uninstall-autostart.bat`）
+| 模块 | 功能亮点 |
+| :--- | :--- |
+| **🎬 动态壁纸引擎** | 内置动态极光背景；支持导入本地 MP4 / WebM 视频与图片、授权本地壁纸目录，或配合本地轻量服务自动扫描 Steam **Wallpaper Engine** 创意工坊壁纸；支持收藏置顶、分类标签筛选、关键词搜索、定时轮播、Web 壁纸点击互动与切后台自动暂停省电。 |
+| **🧊 毛玻璃与磨砂质感** | 自动提取当前壁纸主色调作为界面光晕；支持自由调节毛玻璃模糊度、透明度、**真实磨砂颗粒质感**、壁纸压暗遮罩、四周暗角与两种进入开场动画；双击空白处一键进入纯净欣赏模式。 |
+| **🧩 自由桌面与自定义 Panel** | 每个快捷图标完全独立，可上传本地图片与调节缩放；直接拖动即可自由摆放、同类型自动对齐，靠近底部 Dock 或自定义毛玻璃 Panel 时自动轻微磁吸并实时预览落点；支持创建多个自定义 Panel（独立调节透明度、模糊、圆角、四角拉伸与任意行列拓展）。 |
+| **⊞ 全屏应用启动台** | 底部 Dock 左侧内置 macOS 风格全屏毛玻璃启动台，默认清爽展示起始页全部应用，支持按自定义 Panel / 书签分组浏览及全局即时模糊搜索。 |
+| **📊 极客状态栏 & 桌面小标签** | 顶部 Catppuccin 风格等宽状态栏，集成 AI 模型状态与耗时速度、壁纸服务状态、今日/本周时间进度条、实时温度与书签入口；支持在桌面自由摆放毛玻璃 **待办清单 / 备忘便签 / 倒数日** 小标签。 |
+| **✦ 多轮 AI 搜索 & 书签管理** | 搜索框支持多引擎切换与兼容 OpenAI 格式的自定义 AI 接口，支持保存多套模型方案、高对比度回答框配色自定义与多轮连续追问；原生联动 Edge 书签，支持折叠/展开全部、搜索、增删改及一键生成桌面图标或 Panel。 |
+| **💾 配置快照与导入导出** | 支持保存多套命名桌面快照一键切换，以及完整 JSON 配置文件的导出与导入恢复。 |
 
-## 3. 快捷键与交互
+---
 
-- `Tab`（搜索框聚焦时）或输入 `? 你的问题`：一键切换 **普通搜索 / AI 联网问答**
-- `双击空白处` 或点击右下角 `✦`：进入 / 退出 **纯净壁纸欣赏模式**
-- `Ctrl + ,`：打开 / 关闭设置面板
-- `Esc`：关闭 AI 卡片、设置面板或退出纯净模式
+## 🚀 安装与启用
 
-## 4. 打包发给别人使用
+### 第一步：在 Edge 浏览器中加载扩展
 
-- 只需要发给别人 `extension/` 打包后的 `.zip`（或扩展包）即可直接用方案 A 与 AI/状态栏功能。
-- 如对方也想用方案 B 自动扫描 Steam，将 `local-helper/` 一起打包（或用 `pkg` / `bun build --compile` 把 `server.mjs` 编译成单文件 `.exe`）。
+1. 下载本仓库代码并解压到本地目录（或使用 `git clone https://github.com/WssiEr/ss-prism.git`）。
+2. 打开 Microsoft Edge，在地址栏输入并访问：`edge://extensions`
+3. 打开页面中的 **开发人员模式** 开关。
+4. 点击 **加载解压缩的扩展**，选择本项目中的 `extension` 文件夹。
+5. 新建一个标签页，即可开始使用 **SsPrism**。
+
+### 第二步：使用动态壁纸（两种方式自由选择）
+
+- **方式一：纯浏览器直接使用（零后台）**
+  - 点击右下角 **⚙** 打开设置 → **壁纸库**，可直接 **导入本地视频/图片**，或点击 **选择壁纸文件夹** 授权本地壁纸目录。
+
+- **方式二：开启本地轻量服务（自动读取 Steam Wallpaper Engine）**
+  - 进入本项目的 `local-helper` 文件夹：
+    - 临时体验：双击运行 `start-helper.bat`
+    - 开机静默自启（配置一次后无需手动启动）：双击运行 `install-autostart.bat`（如需取消自启，运行 `uninstall-autostart.bat`）
+  - 服务启动后，在扩展 **壁纸库** 中点击 **刷新 / 重连服务**，即可自动读取本地 Wallpaper Engine 壁纸库并流畅播放。
+
+---
+
+## ⌨️ 常用交互与快捷键
+
+| 操作 / 快捷键 | 功能说明 |
+| :--- | :--- |
+| **直接拖动图标** | 进入自由编辑模式，自由摆放图标；靠近 Dock 或 Panel 自动磁吸放入，拖出即落回桌面 |
+| **右键桌面 / 图标 / Panel** | 呼出毛玻璃快捷菜单（添加图标、新建 Panel、添加便签、切换壁纸、管理书签等） |
+| **双击空白处** / 右下角 `✦` | 进入或退出 **纯净壁纸欣赏模式** |
+| **`Tab`** / 输入 `? 问题` | 在搜索框中快速切换 **网页搜索 / AI 联网问答** |
+| **`Alt + A`** / Dock 左侧 `⊞` | 打开或关闭 **全屏应用启动台（Launchpad）** |
+| **`Ctrl + B`** | 打开或关闭 **Edge 书签管理面板** |
+| **`Ctrl + ,`** | 打开或关闭 **SsPrism Studio 设置面板** |
+| **`Esc`** | 关闭弹窗、启动台、设置抽屉或退出编辑 / 纯净模式 |
+
+---
+
+## 📁 目录概览
+
+```text
+ss-prism/
+├── extension/       # Microsoft Edge 扩展本体
+└── local-helper/    # 可选本地轻量服务（用于自动扫描 Steam Wallpaper Engine 壁纸）
+```
