@@ -3,8 +3,6 @@ const NEWTAB_URL = chrome.runtime.getURL('newtab.html');
 // Match browser-locked default new tab URLs (e.g. Quark PC Browser using chrome://new-tab-page/)
 const LOCKED_NEWTAB_RE = /^(?:quark|chrome|edge|360chrome|qqbrowser):\/\/(?:newtab|new-tab-page(?:-third-party)?|startpage|home)\/?(?:\?.*)?$/i;
 
-// Track tabs created in the last few seconds so we never hijack manual navigation later
-const freshTabs = new Map();
 const redirectedTabs = new Set();
 
 function isLockedNewTabUrl(url) {
@@ -12,15 +10,31 @@ function isLockedNewTabUrl(url) {
   return LOCKED_NEWTAB_RE.test(url.trim());
 }
 
-function tryRedirectTab(tabId, url) {
+async function tryRedirectTab(tab, url) {
+  const tabId = tab?.id;
   if (!tabId || redirectedTabs.has(tabId)) return;
   if (!url || url.startsWith(NEWTAB_URL)) return;
   if (!isLockedNewTabUrl(url)) return;
 
   redirectedTabs.add(tabId);
-  freshTabs.delete(tabId);
-  chrome.tabs.update(tabId, { url: NEWTAB_URL }).catch(() => {});
-  setTimeout(() => redirectedTabs.delete(tabId), 5000);
+  try {
+    await chrome.tabs.update(tabId, { url: NEWTAB_URL });
+  } catch {
+    // Fallback if host browser blocks updating privileged new-tab URL in-place
+    try {
+      await chrome.tabs.create({
+        url: NEWTAB_URL,
+        windowId: tab.windowId,
+        index: typeof tab.index === 'number' ? tab.index : undefined,
+        active: tab.active !== false,
+      });
+      await chrome.tabs.remove(tabId);
+    } catch {
+      // Ignore if tab already closed
+    }
+  } finally {
+    setTimeout(() => redirectedTabs.delete(tabId), 3000);
+  }
 }
 
 // Toolbar icon click -> open SsPrism directly in a new tab
@@ -30,45 +44,28 @@ if (chrome.action?.onClicked) {
   });
 }
 
-// Auto-redirect newly created tabs when the host browser blocks chrome_url_overrides.newtab
+// Auto-redirect newly created locked new-tab pages (e.g. Quark's chrome://new-tab-page/)
 if (chrome.tabs?.onCreated) {
   chrome.tabs.onCreated.addListener((tab) => {
-    if (!tab?.id || tab.openerTabId) return;
+    if (!tab?.id) return;
     const candidate = tab.pendingUrl || tab.url || '';
     if (isLockedNewTabUrl(candidate)) {
-      tryRedirectTab(tab.id, candidate);
-      return;
-    }
-    // Some Chromium forks populate the new-tab URL asynchronously right after onCreated
-    if (!candidate || candidate === 'about:blank') {
-      freshTabs.set(tab.id, Date.now());
-      setTimeout(() => freshTabs.delete(tab.id), 2500);
+      tryRedirectTab(tab, candidate);
     }
   });
 }
 
 if (chrome.tabs?.onUpdated) {
   chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-    const createdAt = freshTabs.get(tabId);
-    if (!createdAt) return;
-    if (Date.now() - createdAt > 2500) {
-      freshTabs.delete(tabId);
-      return;
-    }
     const candidate = changeInfo.url || tab?.pendingUrl || tab?.url || '';
-    if (candidate && candidate !== 'about:blank') {
-      if (isLockedNewTabUrl(candidate)) {
-        tryRedirectTab(tabId, candidate);
-      } else {
-        freshTabs.delete(tabId);
-      }
+    if (isLockedNewTabUrl(candidate)) {
+      tryRedirectTab(tab || { id: tabId }, candidate);
     }
   });
 }
 
 if (chrome.tabs?.onRemoved) {
   chrome.tabs.onRemoved.addListener((tabId) => {
-    freshTabs.delete(tabId);
     redirectedTabs.delete(tabId);
   });
 }
