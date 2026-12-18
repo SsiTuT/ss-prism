@@ -25,6 +25,8 @@ export const DEFAULT_SETTINGS = {
   activeWallpaperId: 'builtin:aurora',
   favoriteWallpapers: [],
   rotateFavoritesOnly: false,
+  randomMode: 'off',
+  randomOnNewTab: false,
   webInteractive: false,
   muted: true,
   volume: 0.35,

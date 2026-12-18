@@ -115,9 +115,15 @@ export class WallpaperEngine {
     ]);
 
     const settings = this.getSettings();
-    const targetId = settings.activeWallpaperId || 'builtin:aurora';
-    const match = this.getAllPlayableItems().find((x) => x.id === targetId && x.playable);
-    await this.playItem(match || this.getAllPlayableItems()[0], false);
+    let initialItem = null;
+    if (settings.randomOnNewTab && settings.randomMode && settings.randomMode !== 'off') {
+      initialItem = this.pickRandomItem(settings.randomMode);
+    }
+    if (!initialItem) {
+      const targetId = settings.activeWallpaperId || 'builtin:aurora';
+      initialItem = this.getAllPlayableItems().find((x) => x.id === targetId && x.playable);
+    }
+    await this.playItem(initialItem || this.getAllPlayableItems()[0], false);
     this.configureAutoRotate();
     this.bindVisibilityOptimization();
     this.emit();
@@ -563,8 +569,37 @@ export class WallpaperEngine {
     this.emit();
   }
 
+  pickRandomItem(mode = 'all') {
+    const allPlayable = this.getAllPlayableItems().filter((x) => x.playable);
+    const nonBuiltin = allPlayable.filter((x) => x.source !== 'builtin');
+    let pool = nonBuiltin.length > 0 ? nonBuiltin : allPlayable;
+
+    if (mode === 'favorites') {
+      const favPool = pool.filter((x) => this.isFavorite(x.id));
+      if (favPool.length > 0) pool = favPool;
+    }
+    if (!pool.length) return null;
+    if (pool.length === 1) return pool[0];
+
+    const curId = this.state.currentItem?.id;
+    const candidates = pool.filter((x) => x.id !== curId);
+    const list = candidates.length > 0 ? candidates : pool;
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
+  playRandom(overrideMode = null) {
+    const s = this.getSettings();
+    const mode = overrideMode || (s.randomMode && s.randomMode !== 'off' ? s.randomMode : 'all');
+    const chosen = this.pickRandomItem(mode);
+    if (chosen) this.playItem(chosen);
+  }
+
   stepWallpaper(delta) {
     const s = this.getSettings();
+    if (s.randomMode === 'all' || s.randomMode === 'favorites') {
+      this.playRandom(s.randomMode);
+      return;
+    }
     let playable = this.getAllPlayableItems().filter((x) => x.playable);
     if (s.rotateFavoritesOnly) {
       const favPlayable = playable.filter((x) => this.isFavorite(x.id));

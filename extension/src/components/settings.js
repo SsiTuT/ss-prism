@@ -225,14 +225,42 @@ export class SettingsDrawer {
       });
       this.wallpaperEngine.configureAutoRotate();
     });
-    const favOnlyRow = document.createElement('label');
-    favOnlyRow.className = 'toggle-row';
-    favOnlyRow.innerHTML = `<span>自动轮播与切换仅限收藏壁纸</span><input type="checkbox" ${settings.rotateFavoritesOnly ? 'checked' : ''} />`;
-    favOnlyRow.querySelector('input').addEventListener('change', async (e) => {
+    const randomField = document.createElement('label');
+    randomField.className = 'field';
+    randomField.innerHTML = `
+      <span>随机壁纸模式</span>
+      <select>
+        <option value="off">关闭（按顺序切换）</option>
+        <option value="all">全部随机（从所有壁纸中随机抽取）</option>
+        <option value="favorites">随机收藏（仅从 ★ 收藏壁纸中随机）</option>
+      </select>
+    `;
+    const randomSel = randomField.querySelector('select');
+    randomSel.value = settings.randomMode || 'off';
+    randomSel.addEventListener('change', async () => {
       await this.updateSettings((d) => {
-        d.rotateFavoritesOnly = e.target.checked;
+        d.randomMode = randomSel.value;
       });
     });
+
+    const randomNewTabRow = document.createElement('label');
+    randomNewTabRow.className = 'toggle-row';
+    randomNewTabRow.innerHTML = `<span>每次新建标签页自动随机换一张</span><input type="checkbox" ${settings.randomOnNewTab ? 'checked' : ''} />`;
+    randomNewTabRow.querySelector('input').addEventListener('change', async (e) => {
+      await this.updateSettings((d) => {
+        d.randomOnNewTab = e.target.checked;
+        if (e.target.checked && d.randomMode === 'off') {
+          d.randomMode = 'all';
+          randomSel.value = 'all';
+        }
+      });
+    });
+
+    const randomNowBtn = document.createElement('button');
+    randomNowBtn.type = 'button';
+    randomNowBtn.className = 'btn-ghost';
+    randomNowBtn.textContent = '🎲 立即随机换一张';
+    randomNowBtn.addEventListener('click', () => this.wallpaperEngine.playRandom());
 
     const webInterRow = document.createElement('label');
     webInterRow.className = 'toggle-row';
@@ -312,7 +340,7 @@ export class SettingsDrawer {
       this.onAppearanceChanged();
     });
 
-    playCard.append(volRow, rotField, favOnlyRow, webInterRow, fitField, posXRow, posYRow, resetPosBtn);
+    playCard.append(volRow, rotField, randomField, randomNewTabRow, randomNowBtn, webInterRow, fitField, posXRow, posYRow, resetPosBtn);
 
     // Card 4: Wallpaper Library Grid with Search + Filter Tag Chips + Favorites Pinning
     const favCount = snap.allPlayable.filter((x) => this.wallpaperEngine.isFavorite(x.id)).length;

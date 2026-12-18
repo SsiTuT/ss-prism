@@ -185,6 +185,11 @@ export class ContextMenuController {
       onClick: () => this.wallpaperEngine.stepWallpaper(1),
     });
     this.addItem({
+      icon: '🎲',
+      label: '随机切换壁纸',
+      onClick: () => this.wallpaperEngine.playRandom(),
+    });
+    this.addItem({
       icon: snap.isPaused ? '▶' : '⏸',
       label: snap.isPaused ? '继续播放壁纸' : '暂停壁纸动画',
       onClick: () => this.wallpaperEngine.togglePlayPause(),
