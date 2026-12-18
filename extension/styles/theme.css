@@ -1,0 +1,127 @@
+/* Self-contained monospace stack for Edge Add-ons store compliance (zero remote stylesheet dependency) */
+
+:root {
+  /* Catppuccin Mocha Palette */
+  --ctp-crust: #11111b;
+  --ctp-mantle: #181825;
+  --ctp-base: #1e1e2e;
+  --ctp-surface0: #313244;
+  --ctp-surface1: #45475a;
+  --ctp-overlay0: #6c7086;
+  --ctp-subtext0: #a6adc8;
+  --ctp-text: #cdd6f4;
+  --ctp-lavender: #b4befe;
+  --ctp-blue: #89b4fa;
+  --ctp-sapphire: #74c7ec;
+  --ctp-sky: #89dceb;
+  --ctp-teal: #94e2d5;
+  --ctp-green: #a6e3a1;
+  --ctp-yellow: #f9e2af;
+  --ctp-peach: #fab387;
+  --ctp-pink: #f5c2e7;
+  --ctp-mauve: #cba6f7;
+  --ctp-red: #f38ba8;
+
+  /* Dynamic Wallpaper Accent (updated by color.js) */
+  --accent-r: 180;
+  --accent-g: 190;
+  --accent-b: 254;
+  --accent: rgb(var(--accent-r), var(--accent-g), var(--accent-b));
+  --accent-soft: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.22);
+  --accent-glow: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.45);
+
+  /* Glassmorphism Tokens (live customizable) */
+  --glass-blur: 18px;
+  --glass-alpha: 0.48;
+  --frosted-grain: 0.32;
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-highlight: rgba(255, 255, 255, 0.16);
+  --scrim-alpha: 0.18;
+  --vignette-alpha: 0.42;
+
+  /* AI Answer Card Tokens */
+  --ai-card-bg: rgba(18, 20, 34, 0.84);
+  --ai-card-text: #f3f6ff;
+  --ai-card-link: #89dceb;
+  --ai-card-blur: 22px;
+  --ai-card-radius: 18px;
+  --ai-card-max-h: 56vh;
+
+  /* Icon & Layout Tokens */
+  --icon-size: 52px;
+  --icon-radius: 15px;
+  --icon-gap: 18px;
+  --grid-cols: 8;
+  --dock-icon-size: 58px;
+  --icon-inner-pct: 68%;
+  --dock-inner-pct: 72%;
+
+  /* Typography */
+  --font-mono: 'JetBrainsMono Nerd Font', 'JetBrains Mono', 'FiraCode Nerd Font', 'Fira Code', 'Cascadia Code', 'Sarasa Mono SC', Consolas, monospace;
+  --font-sans: 'Inter', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', system-ui, sans-serif;
+
+  /* Motion */
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ctp-crust);
+  color: var(--ctp-text);
+  font-family: var(--font-sans);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Shared Glass Surface */
+.glass-surface {
+  background: rgba(20, 22, 34, var(--glass-alpha));
+  backdrop-filter: blur(var(--glass-blur)) saturate(148%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(148%);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 14px 40px rgba(0, 0, 0, 0.38);
+}
+
+/* Tactile Frosted Matte Grain Overlay */
+.glass-surface::before,
+.custom-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.9'/%3E%3C/svg%3E");
+  background-size: 140px 140px;
+  opacity: calc(var(--frosted-grain, 0.32) * 0.26);
+  mix-blend-mode: overlay;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(205, 214, 244, 0.22);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(205, 214, 244, 0.38);
+}

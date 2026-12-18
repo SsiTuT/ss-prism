@@ -1,0 +1,5 @@
+# Build outputs & local user helper config
+dist/
+local-helper/helper-config.json
+.DS_Store
+Thumbs.db

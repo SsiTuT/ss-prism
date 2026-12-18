@@ -1,0 +1,225 @@
+export class ContextMenuController {
+  constructor({
+    getSettings,
+    wallpaperEngine,
+    shortcutsCtrl,
+    layoutCtrl,
+    panelsCtrl,
+    widgetsCtrl,
+    launchpadCtrl,
+    onOpenDrawer,
+    onTogglePure,
+  }) {
+    this.getSettings = getSettings;
+    this.wallpaperEngine = wallpaperEngine;
+    this.shortcutsCtrl = shortcutsCtrl;
+    this.layoutCtrl = layoutCtrl;
+    this.panelsCtrl = panelsCtrl;
+    this.widgetsCtrl = widgetsCtrl;
+    this.launchpadCtrl = launchpadCtrl;
+    this.onOpenDrawer = onOpenDrawer;
+    this.onTogglePure = onTogglePure;
+    this.menuEl = document.getElementById('context-menu');
+  }
+
+  init() {
+    document.addEventListener('contextmenu', (e) => {
+      // Allow native context menu inside text inputs, AI response body, or modals/drawer
+      if (
+        e.target.closest('input, textarea, select, #ai-card-body, #settings-drawer, #shortcut-modal, #panel-modal')
+      ) {
+        return;
+      }
+      e.preventDefault();
+      this.openForEvent(e);
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!this.menuEl.contains(e.target)) {
+        this.close();
+      }
+    });
+
+    window.addEventListener('blur', () => this.close());
+  }
+
+  close() {
+    this.menuEl.classList.add('hidden');
+  }
+
+  isOpen() {
+    return !this.menuEl.classList.contains('hidden');
+  }
+
+  addItem({ icon, label, kbd = '', danger = false, onClick }) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `ctx-item${danger ? ' danger' : ''}`;
+
+    const left = document.createElement('span');
+    left.className = 'ctx-left';
+    const ic = document.createElement('span');
+    ic.className = 'ctx-icon';
+    ic.textContent = icon;
+    const tx = document.createElement('span');
+    tx.textContent = label;
+    left.append(ic, tx);
+
+    btn.appendChild(left);
+    if (kbd) {
+      const k = document.createElement('span');
+      k.className = 'ctx-kbd';
+      k.textContent = kbd;
+      btn.appendChild(k);
+    }
+
+    btn.addEventListener('click', async () => {
+      this.close();
+      await onClick();
+    });
+    this.menuEl.appendChild(btn);
+  }
+
+  addSep() {
+    const sep = document.createElement('div');
+    sep.className = 'ctx-sep';
+    this.menuEl.appendChild(sep);
+  }
+
+  openForEvent(e) {
+    this.menuEl.innerHTML = '';
+
+    const itemEl = e.target.closest('[data-sc-id]');
+    if (itemEl) {
+      const zone = itemEl.dataset.scZone;
+      const id = itemEl.dataset.scId;
+      const scItem = this.shortcutsCtrl.findItem(zone, id);
+      if (scItem) {
+        this.addItem({
+          icon: '✎',
+          label: `编辑「${scItem.name}」`,
+          onClick: () => this.shortcutsCtrl.openModal(zone, scItem),
+        });
+        this.addItem({
+          icon: '⇄',
+          label: zone === 'dock' ? '移回中间图标区' : '固定到底部 Dock',
+          onClick: () => this.shortcutsCtrl.moveBetweenZones(zone, id),
+        });
+        this.addItem({
+          icon: '🗑',
+          label: '删除此图标',
+          danger: true,
+          onClick: () => this.shortcutsCtrl.deleteById(id),
+        });
+        this.addSep();
+      }
+    }
+
+    const panelEl = e.target.closest('.custom-panel[data-panel-id]');
+    if (panelEl) {
+      const panelId = panelEl.dataset.panelId;
+      this.addItem({
+        icon: '🎨',
+        label: '自定义此 Panel 外观（毛玻璃/透明度）',
+        onClick: () => this.panelsCtrl.openModal(panelId),
+      });
+      this.addItem({
+        icon: '＋',
+        label: '向此 Panel 添加图标',
+        onClick: () => this.shortcutsCtrl.openModal(`panel:${panelId}`, null),
+      });
+      this.addItem({
+        icon: '🗑',
+        label: '删除此 Panel 栏',
+        danger: true,
+        onClick: () => this.panelsCtrl.deletePanel(panelId),
+      });
+      this.addSep();
+    }
+
+    this.addItem({
+      icon: '＋',
+      label: '添加快捷图标',
+      onClick: () => this.shortcutsCtrl.openModal('grid', null),
+    });
+    this.addItem({
+      icon: '◫',
+      label: '添加到底部 Dock',
+      onClick: () => this.shortcutsCtrl.openModal('dock', null),
+    });
+    this.addItem({
+      icon: '▣',
+      label: '新建自定义 Panel 栏',
+      onClick: () => this.panelsCtrl.createPanel({ x: e.clientX, y: e.clientY }),
+    });
+    this.addItem({
+      icon: '✓',
+      label: '添加桌面待办 / 便签 / 倒数日',
+      onClick: () => this.widgetsCtrl.addWidget('todo', { x: e.clientX, y: e.clientY }),
+    });
+    this.addItem({
+      icon: '⊞',
+      label: '打开应用启动台 (Launchpad)',
+      kbd: 'Alt+A',
+      onClick: () => this.launchpadCtrl?.open(),
+    });
+    this.addItem({
+      icon: '🔖',
+      label: '管理 Edge 书签',
+      kbd: 'Ctrl+B',
+      onClick: () => this.onOpenDrawer('bookmarks'),
+    });
+
+    this.addSep();
+
+    const snap = this.wallpaperEngine.getSnapshot();
+    const muted = this.getSettings().muted;
+    this.addItem({
+      icon: '🖼',
+      label: '更换壁纸 / 打开壁纸库',
+      onClick: () => this.onOpenDrawer('wallpapers'),
+    });
+    this.addItem({
+      icon: '⏭',
+      label: '切换下一张壁纸',
+      onClick: () => this.wallpaperEngine.stepWallpaper(1),
+    });
+    this.addItem({
+      icon: snap.isPaused ? '▶' : '⏸',
+      label: snap.isPaused ? '继续播放壁纸' : '暂停壁纸动画',
+      onClick: () => this.wallpaperEngine.togglePlayPause(),
+    });
+    this.addItem({
+      icon: muted ? '🔊' : '🔇',
+      label: muted ? '开启壁纸声音' : '静音壁纸',
+      onClick: () => this.wallpaperEngine.toggleMute(),
+    });
+
+    this.addSep();
+
+    this.addItem({
+      icon: '✥',
+      label: this.layoutCtrl.editMode ? '完成自由布局拖动' : '自由拖动布局位置',
+      onClick: () => this.layoutCtrl.toggleEditMode(),
+    });
+    this.addItem({
+      icon: '✦',
+      label: document.body.classList.contains('pure-mode') ? '退出纯净模式' : '纯净壁纸模式',
+      kbd: '双击',
+      onClick: () => this.onTogglePure(),
+    });
+    this.addItem({
+      icon: '⚙',
+      label: '打开工作室设置',
+      kbd: 'Ctrl+,',
+      onClick: () => this.onOpenDrawer('appearance'),
+    });
+
+    this.menuEl.classList.remove('hidden');
+    const rect = this.menuEl.getBoundingClientRect();
+    const left = Math.min(e.clientX, window.innerWidth - rect.width - 10);
+    const top = Math.min(e.clientY, window.innerHeight - rect.height - 10);
+    this.menuEl.style.left = `${Math.max(8, left)}px`;
+    this.menuEl.style.top = `${Math.max(8, top)}px`;
+  }
+}

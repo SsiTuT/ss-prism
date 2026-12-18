@@ -1,0 +1,553 @@
+import { computeAndRenderAlignment, clearAlignmentGuides } from '../utils/align.js';
+
+function hexToRgb(hex) {
+  const clean = (hex || '#141622').replace('#', '');
+  if (clean.length !== 6) return [20, 22, 34];
+  const n = parseInt(clean, 16);
+  if (Number.isNaN(n)) return [20, 22, 34];
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+export class PanelsController {
+  constructor({ getSettings, updateSettings, shortcutsCtrl }) {
+    this.getSettings = getSettings;
+    this.updateSettings = updateSettings;
+    this.shortcutsCtrl = shortcutsCtrl;
+
+    this.layerEl = document.getElementById('custom-panels-layer');
+    this.modalBackdrop = document.getElementById('panel-modal-backdrop');
+    this.nameInput = document.getElementById('pm-name');
+    this.layoutSelect = document.getElementById('pm-layout');
+    this.colsInput = document.getElementById('pm-cols');
+    this.colsVal = document.getElementById('pm-cols-val');
+    this.blurInput = document.getElementById('pm-blur');
+    this.blurVal = document.getElementById('pm-blur-val');
+    this.alphaInput = document.getElementById('pm-alpha');
+    this.alphaVal = document.getElementById('pm-alpha-val');
+    this.borderInput = document.getElementById('pm-border');
+    this.borderVal = document.getElementById('pm-border-val');
+    this.radiusInput = document.getElementById('pm-radius');
+    this.radiusVal = document.getElementById('pm-radius-val');
+    this.tintInput = document.getElementById('pm-tint');
+    this.showHeaderInput = document.getElementById('pm-show-header');
+    this.cornerBtnsWrap = document.getElementById('pm-corner-btns');
+    this.deleteBtn = document.getElementById('pm-delete');
+    this.cancelBtn = document.getElementById('pm-cancel');
+    this.saveBtn = document.getElementById('pm-save');
+
+    this.editingPanelId = null;
+    this.editingSnapshot = null;
+  }
+
+  init() {
+    this.render();
+
+    this.cancelBtn.addEventListener('click', () => this.cancelModal());
+    this.modalBackdrop.addEventListener('click', (e) => {
+      if (e.target === this.modalBackdrop) this.cancelModal();
+    });
+    this.saveBtn.addEventListener('click', () => this.saveModal());
+    this.deleteBtn.addEventListener('click', () => this.deleteEditingPanel());
+
+    if (this.cornerBtnsWrap) {
+      this.cornerBtnsWrap.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-corner]');
+        if (!btn || !this.editingPanelId) return;
+        this.snapPanelToCorner(this.editingPanelId, btn.dataset.corner);
+      });
+    }
+
+    const liveInputs = [
+      this.nameInput,
+      this.layoutSelect,
+      this.colsInput,
+      this.blurInput,
+      this.alphaInput,
+      this.borderInput,
+      this.radiusInput,
+      this.tintInput,
+      this.showHeaderInput,
+    ];
+    for (const inp of liveInputs) {
+      inp.addEventListener('input', () => this.previewModalLive());
+      inp.addEventListener('change', () => this.previewModalLive());
+    }
+  }
+
+  async snapPanelToCorner(panelId, corner) {
+    const el = this.layerEl.querySelector(`[data-panel-id="${panelId}"]`);
+    const panel = (this.getSettings().panels || []).find((p) => p.id === panelId);
+    if (!el || !panel) return;
+    const rect = el.getBoundingClientRect();
+    const padX = 28;
+    const padTop = 86;
+    const padBottom = 28;
+    const halfW = rect.width / 2;
+    const halfH = rect.height / 2;
+
+    let targetCenterX = window.innerWidth / 2;
+    let targetCenterY = window.innerHeight / 2;
+    if (corner === 'tl' || corner === 'bl') targetCenterX = padX + halfW;
+    if (corner === 'tr' || corner === 'br') targetCenterX = window.innerWidth - padX - halfW;
+    if (corner === 'tl' || corner === 'tr') targetCenterY = padTop + halfH;
+    if (corner === 'bl' || corner === 'br') targetCenterY = window.innerHeight - padBottom - halfH;
+
+    const nx = Math.round(targetCenterX - window.innerWidth / 2);
+    const ny = Math.round(targetCenterY - window.innerHeight / 2);
+    panel.x = nx;
+    panel.y = ny;
+    el.style.setProperty('--panel-x', `${nx}px`);
+    el.style.setProperty('--panel-y', `${ny}px`);
+  }
+
+  async createPanel(atClientPos = null) {
+    const panels = this.getSettings().panels || [];
+    const idx = panels.length + 1;
+    const x = atClientPos ? Math.round(atClientPos.x - window.innerWidth / 2) : -260 + idx * 24;
+    const y = atClientPos ? Math.round(atClientPos.y - window.innerHeight / 2) : 40 + idx * 24;
+    const panel = {
+      id: `panel-${Date.now()}`,
+      name: `自定义 Panel ${idx}`,
+      x,
+      y,
+      layout: 'grid',
+      columns: 3,
+      customWidth: 0,
+      customHeight: 0,
+      glassBlur: 18,
+      glassAlpha: 0.48,
+      borderOpacity: 0.16,
+      radius: 18,
+      tint: '#141622',
+      showHeader: true,
+      items: [],
+    };
+    await this.updateSettings((draft) => {
+      if (!Array.isArray(draft.panels)) draft.panels = [];
+      draft.panels.push(panel);
+    });
+    this.render();
+    this.openModal(panel.id);
+    return panel;
+  }
+
+  applyPanelStyle(el, panel) {
+    const [r, g, b] = hexToRgb(panel.tint || '#141622');
+    const blur = Number(panel.glassBlur ?? 18);
+    const alpha = Number(panel.glassAlpha ?? 0.48);
+    const border = Number(panel.borderOpacity ?? 0.16);
+    const radius = Number(panel.radius ?? 18);
+
+    el.style.setProperty('--panel-x', `${panel.x || 0}px`);
+    el.style.setProperty('--panel-y', `${panel.y || 0}px`);
+    el.style.background = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    el.style.backdropFilter = `blur(${blur}px) saturate(148%)`;
+    el.style.webkitBackdropFilter = `blur(${blur}px) saturate(148%)`;
+    el.style.border = `1px solid rgba(255, 255, 255, ${border})`;
+    el.style.borderRadius = `${radius}px`;
+    el.style.minWidth = panel.customWidth ? `${panel.customWidth}px` : '';
+    el.style.minHeight = panel.customHeight ? `${panel.customHeight}px` : '';
+  }
+
+  render() {
+    const panels = this.getSettings().panels || [];
+    this.layerEl.innerHTML = '';
+
+    for (const panel of panels) {
+      const box = document.createElement('section');
+      box.className = 'custom-panel';
+      box.dataset.panelId = panel.id;
+      this.applyPanelStyle(box, panel);
+
+      // Subtle 4-Corner 2D Resize Handles
+      for (const corner of ['nw', 'ne', 'sw', 'se']) {
+        const handle = document.createElement('div');
+        handle.className = `panel-corner-handle ${corner}`;
+        handle.title = '拖动四角自由调整 Panel 宽高';
+        this.attachCornerResize(handle, box, panel, corner);
+        box.appendChild(handle);
+      }
+
+      if (panel.showHeader !== false) {
+        const header = document.createElement('div');
+        header.className = 'custom-panel-header';
+        header.title = '拖动移动此 Panel 栏（与其它 Panel 自动对齐） · 右键自定义外观';
+
+        const title = document.createElement('span');
+        title.className = 'custom-panel-title';
+        title.textContent = panel.name || 'Panel';
+
+        const actions = document.createElement('div');
+        actions.className = 'custom-panel-actions';
+
+        const addIconBtn = document.createElement('button');
+        addIconBtn.type = 'button';
+        addIconBtn.textContent = '+';
+        addIconBtn.title = '添加图标到此 Panel';
+        addIconBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.shortcutsCtrl.openModal(`panel:${panel.id}`, null);
+        });
+
+        const cfgBtn = document.createElement('button');
+        cfgBtn.type = 'button';
+        cfgBtn.textContent = '⚙';
+        cfgBtn.title = '自定义 Panel 美化与布局';
+        cfgBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.openModal(panel.id);
+        });
+
+        actions.append(addIconBtn, cfgBtn);
+        header.append(title, actions);
+        this.attachPanelDrag(header, box, panel);
+        box.appendChild(header);
+      } else {
+        this.attachPanelDrag(box, box, panel, true);
+      }
+
+      const itemsWrap = document.createElement('div');
+      const layoutMode = panel.layout || 'grid';
+      const items = panel.items || [];
+      itemsWrap.className = `custom-panel-items layout-${layoutMode}${items.length ? '' : ' is-empty'}`;
+
+      if (!items.length) {
+        const empty = document.createElement('div');
+        empty.className = 'custom-panel-empty';
+        empty.textContent = '拖入图标或点 + 添加';
+        itemsWrap.appendChild(empty);
+      } else {
+        const baseCols = Math.max(1, Number(panel.columns || 3));
+        let maxCol = baseCols - 1;
+        let maxRow = 0;
+
+        items.forEach((item, idx) => {
+          if (layoutMode === 'grid') {
+            const col = Number.isInteger(item.gridCol) ? item.gridCol : idx % baseCols;
+            const row = Number.isInteger(item.gridRow) ? item.gridRow : Math.floor(idx / baseCols);
+            if (col > maxCol) maxCol = col;
+            if (row > maxRow) maxRow = row;
+          }
+        });
+
+        if (layoutMode === 'grid') {
+          itemsWrap.style.gridTemplateColumns = `repeat(${maxCol + 1}, var(--icon-size))`;
+        }
+
+        items.forEach((item, idx) => {
+          const a = document.createElement('a');
+          a.className = 'shortcut-item';
+          a.href = item.url;
+          a.title = `${item.name}（拖动调整行列/移出 · 右键菜单）`;
+          if (item.scale && item.scale !== 1) {
+            a.style.setProperty('--item-scale', String(item.scale));
+          }
+          if (layoutMode === 'grid') {
+            const col = Number.isInteger(item.gridCol) ? item.gridCol : idx % baseCols;
+            const row = Number.isInteger(item.gridRow) ? item.gridRow : Math.floor(idx / baseCols);
+            a.style.gridColumn = String(col + 1);
+            a.style.gridRow = String(row + 1);
+            a.dataset.gridCol = String(col);
+            a.dataset.gridRow = String(row);
+          }
+
+          const tile = document.createElement('div');
+          tile.className = 'shortcut-tile';
+          tile.append(...this.shortcutsCtrl.createTileContent(item));
+
+          const label = document.createElement('span');
+          label.className = 'shortcut-label';
+          label.textContent = item.name;
+
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'shortcut-edit-badge';
+          editBtn.textContent = '✎';
+          editBtn.title = '编辑';
+          editBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.shortcutsCtrl.openModal(`panel:${panel.id}`, item);
+          });
+
+          a.append(tile, label, editBtn);
+          this.shortcutsCtrl.attachItemDragHandlers(a, `panel:${panel.id}`, item);
+          itemsWrap.appendChild(a);
+        });
+      }
+
+      box.appendChild(itemsWrap);
+      this.layerEl.appendChild(box);
+    }
+  }
+
+  attachCornerResize(handleEl, panelEl, panel, corner) {
+    handleEl.addEventListener('pointerdown', (downEvent) => {
+      if (downEvent.button !== 0) return;
+      downEvent.preventDefault();
+      downEvent.stopPropagation();
+      const rect = panelEl.getBoundingClientRect();
+      const startX = downEvent.clientX;
+      const startY = downEvent.clientY;
+      const origWidth = rect.width;
+      const origHeight = rect.height;
+      const origX = Number(panel.x || 0);
+      const origY = Number(panel.y || 0);
+      let lastWidth = origWidth;
+      let lastHeight = origHeight;
+      let lastCols = panel.columns || 3;
+      let lastX = origX;
+      let lastY = origY;
+      let finished = false;
+
+      const onMove = (e) => {
+        if (finished) return;
+        if ((e.buttons & 1) === 0) {
+          onUp();
+          return;
+        }
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        const dirX = corner.includes('w') ? -1 : 1;
+        const dirY = corner.includes('n') ? -1 : 1;
+
+        lastWidth = Math.max(132, Math.min(760, Math.round(origWidth + dx * dirX)));
+        lastHeight = Math.max(88, Math.min(680, Math.round(origHeight + dy * dirY)));
+        const iconSize = Number(this.getSettings().appearance.iconSize || 52);
+        lastCols = Math.max(1, Math.min(10, Math.floor((lastWidth - 22) / (iconSize + 10))));
+
+        const widthDelta = lastWidth - origWidth;
+        const heightDelta = lastHeight - origHeight;
+        lastX = Math.round(origX + (dirX * widthDelta) / 2);
+        lastY = Math.round(origY + (dirY * heightDelta) / 2);
+
+        panelEl.style.minWidth = `${lastWidth}px`;
+        panelEl.style.minHeight = `${lastHeight}px`;
+        panelEl.style.setProperty('--panel-x', `${lastX}px`);
+        panelEl.style.setProperty('--panel-y', `${lastY}px`);
+
+        const itemsWrap = panelEl.querySelector('.custom-panel-items');
+        if (itemsWrap && !itemsWrap.classList.contains('is-empty') && (panel.layout || 'grid') === 'grid') {
+          itemsWrap.style.gridTemplateColumns = `repeat(${lastCols}, var(--icon-size))`;
+        }
+      };
+
+      const cleanup = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onCancel);
+        window.removeEventListener('blur', onCancel);
+      };
+
+      const onUp = () => {
+        if (finished) return;
+        finished = true;
+        cleanup();
+        this.updateSettings((draft) => {
+          const target = (draft.panels || []).find((p) => p.id === panel.id);
+          if (target) {
+            target.customWidth = lastWidth;
+            target.customHeight = lastHeight;
+            target.columns = lastCols;
+            target.x = lastX;
+            target.y = lastY;
+          }
+        });
+      };
+
+      const onCancel = () => {
+        if (finished) return;
+        finished = true;
+        cleanup();
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onCancel);
+      window.addEventListener('blur', onCancel);
+    });
+  }
+
+  attachPanelDrag(handleEl, panelEl, panel, ignoreItems = false) {
+    handleEl.addEventListener('pointerdown', (downEvent) => {
+      if (downEvent.button !== 0 || downEvent.target.closest('button, .panel-corner-handle')) return;
+      if (ignoreItems && downEvent.target.closest('.shortcut-item')) return;
+      downEvent.preventDefault();
+      downEvent.stopPropagation();
+
+      const origRect = panelEl.getBoundingClientRect();
+      const startX = downEvent.clientX;
+      const startY = downEvent.clientY;
+      const origX = Number(panel.x || 0);
+      const origY = Number(panel.y || 0);
+      let lastX = origX;
+      let lastY = origY;
+      let finished = false;
+      panelEl.classList.add('dragging-panel');
+
+      const onMove = (e) => {
+        if (finished) return;
+        if ((e.buttons & 1) === 0) {
+          onUp();
+          return;
+        }
+        const rawDx = e.clientX - startX;
+        const rawDy = e.clientY - startY;
+        const candidateRect = {
+          left: origRect.left + rawDx,
+          right: origRect.right + rawDx,
+          top: origRect.top + rawDy,
+          bottom: origRect.bottom + rawDy,
+          width: origRect.width,
+          height: origRect.height,
+        };
+        const snap = computeAndRenderAlignment(candidateRect, 'panel', [panelEl]);
+        lastX = Math.round(origX + rawDx + snap.dx);
+        lastY = Math.round(origY + rawDy + snap.dy);
+        panelEl.style.setProperty('--panel-x', `${lastX}px`);
+        panelEl.style.setProperty('--panel-y', `${lastY}px`);
+      };
+
+      const cleanup = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onCancel);
+        window.removeEventListener('blur', onCancel);
+        panelEl.classList.remove('dragging-panel');
+        clearAlignmentGuides();
+      };
+
+      const onUp = () => {
+        if (finished) return;
+        finished = true;
+        cleanup();
+        this.updateSettings((draft) => {
+          const target = (draft.panels || []).find((p) => p.id === panel.id);
+          if (target) {
+            target.x = lastX;
+            target.y = lastY;
+          }
+        });
+      };
+
+      const onCancel = () => {
+        if (finished) return;
+        finished = true;
+        cleanup();
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onCancel);
+      window.addEventListener('blur', onCancel);
+    });
+  }
+
+  openModal(panelId) {
+    const panel = (this.getSettings().panels || []).find((p) => p.id === panelId);
+    if (!panel) return;
+    this.editingPanelId = panelId;
+    this.editingSnapshot = structuredClone(panel);
+
+    this.nameInput.value = panel.name || '';
+    this.layoutSelect.value = panel.layout || 'grid';
+    this.colsInput.value = String(panel.columns || 3);
+    this.blurInput.value = String(panel.glassBlur ?? 18);
+    this.alphaInput.value = String(panel.glassAlpha ?? 0.48);
+    this.borderInput.value = String(panel.borderOpacity ?? 0.16);
+    this.radiusInput.value = String(panel.radius ?? 18);
+    this.tintInput.value = panel.tint || '#141622';
+    this.showHeaderInput.checked = panel.showHeader !== false;
+
+    this.syncValueLabels();
+    this.modalBackdrop.classList.remove('hidden');
+  }
+
+  syncValueLabels() {
+    this.colsVal.textContent = `${this.colsInput.value} 列`;
+    this.blurVal.textContent = `${this.blurInput.value}px`;
+    this.alphaVal.textContent = `${Math.round(Number(this.alphaInput.value) * 100)}%`;
+    this.borderVal.textContent = `${Math.round(Number(this.borderInput.value) * 100)}%`;
+    this.radiusVal.textContent = `${this.radiusInput.value}px`;
+  }
+
+  readFormValues() {
+    return {
+      name: this.nameInput.value.trim() || '自定义 Panel',
+      layout: this.layoutSelect.value,
+      columns: Number(this.colsInput.value),
+      glassBlur: Number(this.blurInput.value),
+      glassAlpha: Number(this.alphaInput.value),
+      borderOpacity: Number(this.borderInput.value),
+      radius: Number(this.radiusInput.value),
+      tint: this.tintInput.value,
+      showHeader: this.showHeaderInput.checked,
+    };
+  }
+
+  previewModalLive() {
+    if (!this.editingPanelId) return;
+    this.syncValueLabels();
+    const el = this.layerEl.querySelector(`[data-panel-id="${this.editingPanelId}"]`);
+    const panel = (this.getSettings().panels || []).find((p) => p.id === this.editingPanelId);
+    if (!el || !panel) return;
+    const vals = this.readFormValues();
+    this.applyPanelStyle(el, { ...panel, ...vals });
+    const titleEl = el.querySelector('.custom-panel-title');
+    if (titleEl) titleEl.textContent = vals.name;
+    const wrap = el.querySelector('.custom-panel-items');
+    if (wrap && !wrap.classList.contains('is-empty')) {
+      wrap.className = `custom-panel-items layout-${vals.layout}`;
+      wrap.style.gridTemplateColumns =
+        vals.layout === 'grid' ? `repeat(${vals.columns}, var(--icon-size))` : '';
+    }
+  }
+
+  async cancelModal() {
+    if (this.editingPanelId && this.editingSnapshot) {
+      await this.updateSettings((draft) => {
+        const idx = (draft.panels || []).findIndex((p) => p.id === this.editingPanelId);
+        if (idx !== -1) draft.panels[idx] = this.editingSnapshot;
+      });
+      this.render();
+    }
+    this.editingPanelId = null;
+    this.editingSnapshot = null;
+    this.modalBackdrop.classList.add('hidden');
+  }
+
+  async saveModal() {
+    if (!this.editingPanelId) return;
+    const vals = this.readFormValues();
+    await this.updateSettings((draft) => {
+      const target = (draft.panels || []).find((p) => p.id === this.editingPanelId);
+      if (target) Object.assign(target, vals);
+    });
+    this.editingPanelId = null;
+    this.editingSnapshot = null;
+    this.modalBackdrop.classList.add('hidden');
+    this.render();
+  }
+
+  async deleteEditingPanel() {
+    if (!this.editingPanelId) return;
+    const id = this.editingPanelId;
+    await this.deletePanel(id);
+    this.editingPanelId = null;
+    this.editingSnapshot = null;
+    this.modalBackdrop.classList.add('hidden');
+  }
+
+  async deletePanel(panelId) {
+    await this.updateSettings((draft) => {
+      const idx = (draft.panels || []).findIndex((p) => p.id === panelId);
+      if (idx === -1) return;
+      const [removed] = draft.panels.splice(idx, 1);
+      if (removed?.items?.length) {
+        draft.shortcuts.push(...removed.items.map((x) => ({ ...x, gridCol: undefined, gridRow: undefined })));
+      }
+    });
+    this.render();
+    this.shortcutsCtrl.render();
+  }
+}
