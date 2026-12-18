@@ -1415,6 +1415,30 @@ body.pure-mode #corner-controls:hover {
   margin: 4px 6px;
 }
 
+.ctx-widget-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 2px 4px;
+}
+
+.ctx-widget-btn {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ctp-text);
+  border-radius: 8px;
+  padding: 6px 4px;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.ctx-widget-btn:hover {
+  background: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.24);
+  border-color: rgba(var(--accent-r), var(--accent-g), var(--accent-b), 0.45);
+}
+
 /* ================= Icon Upload Row ================= */
 .icon-upload-row {
   display: flex;

@@ -18,7 +18,7 @@ export const LAYOUT_PRESETS = {
     },
   },
   'top-focus': {
-    label: '顶部留白（赏图）',
+    label: '顶部留白',
     offsets: {
       statusbar: { x: 0, y: 0 },
       clock: { x: 0, y: -36 },

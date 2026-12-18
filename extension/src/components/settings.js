@@ -118,7 +118,7 @@ export class SettingsDrawer {
         ${
           snap.helperOnline
             ? `已自动扫描 ${snap.helperDirs.length} 个目录，发现 ${snap.helperItems.length} 个壁纸项目。`
-            : '启动本地配套服务（local-helper/start-helper.bat）后，即可自动读取 Steam Wallpaper Engine 动态壁纸库。'
+            : '启动本地配套服务后，即可自动读取 Steam Wallpaper Engine 动态壁纸库。'
         }
       </p>
     `;
@@ -248,9 +248,9 @@ export class SettingsDrawer {
     randomField.innerHTML = `
       <span>随机壁纸模式</span>
       <select>
-        <option value="off">关闭（按顺序切换）</option>
-        <option value="all">全部随机（从所有壁纸中随机抽取）</option>
-        <option value="favorites">随机收藏（仅从 ★ 收藏壁纸中随机）</option>
+        <option value="off">关闭</option>
+        <option value="all">全部随机</option>
+        <option value="favorites">仅随机收藏</option>
       </select>
     `;
     const randomSel = randomField.querySelector('select');
@@ -282,7 +282,7 @@ export class SettingsDrawer {
 
     const webInterRow = document.createElement('label');
     webInterRow.className = 'toggle-row';
-    webInterRow.innerHTML = `<span>网页壁纸鼠标 / 点击互动（Web 类型生效）</span><input type="checkbox" ${settings.webInteractive ? 'checked' : ''} />`;
+    webInterRow.innerHTML = `<span>网页壁纸鼠标 / 点击互动</span><input type="checkbox" ${settings.webInteractive ? 'checked' : ''} />`;
     webInterRow.querySelector('input').addEventListener('change', async (e) => {
       await this.updateSettings((d) => {
         d.webInteractive = e.target.checked;
@@ -295,12 +295,12 @@ export class SettingsDrawer {
     const fitField = document.createElement('label');
     fitField.className = 'field';
     fitField.innerHTML = `
-      <span>壁纸显示方式（填充 / 适应 / 拉伸 / 平铺 / 居中）</span>
+      <span>壁纸显示方式</span>
       <select>
-        <option value="cover">填充裁切（推荐 · 铺满无黑边）</option>
-        <option value="contain">适应屏幕（完整显示不裁切）</option>
-        <option value="fill">拉伸铺满（按屏幕比例拉伸）</option>
-        <option value="tile">平铺重复（适合纹理/小图）</option>
+        <option value="cover">填充裁切</option>
+        <option value="contain">适应屏幕</option>
+        <option value="fill">拉伸铺满</option>
+        <option value="tile">平铺重复</option>
         <option value="none">原始大小居中</option>
       </select>
     `;
@@ -345,7 +345,7 @@ export class SettingsDrawer {
     resetPosBtn.type = 'button';
     resetPosBtn.className = 'bm-mini-btn';
     resetPosBtn.style.alignSelf = 'flex-end';
-    resetPosBtn.textContent = '重置居中 (50% / 50%)';
+    resetPosBtn.textContent = '重置居中';
     resetPosBtn.addEventListener('click', async () => {
       posXIn.value = '50';
       posYIn.value = '50';
@@ -625,9 +625,45 @@ export class SettingsDrawer {
       });
       toggleCard.appendChild(row);
     };
+    const layout = this.getSettings().layout || {};
+    const sb = this.getSettings().statusbar || {};
+    const addComponentToggle = (label, checked, onChange) => {
+      const row = document.createElement('label');
+      row.className = 'toggle-row';
+      row.innerHTML = `<span>${label}</span><input type="checkbox" ${checked ? 'checked' : ''} />`;
+      row.querySelector('input').addEventListener('change', async (e) => {
+        await onChange(e.target.checked);
+      });
+      toggleCard.appendChild(row);
+    };
+
     addToggle('随壁纸自动提取主色调光晕', 'dynamicAccent');
+    addComponentToggle('显示搜索框', layout.showSearch !== false, async (checked) => {
+      await this.updateSettings((d) => {
+        d.layout.showSearch = checked;
+      });
+      this.layoutCtrl.apply();
+    });
+    addComponentToggle('显示顶部状态栏', sb.enabled !== false, async (checked) => {
+      await this.updateSettings((d) => {
+        d.statusbar.enabled = checked;
+      });
+      this.onStatusbarChanged();
+    });
+    addComponentToggle('显示桌面快捷图标', layout.showShortcuts !== false, async (checked) => {
+      await this.updateSettings((d) => {
+        d.layout.showShortcuts = checked;
+      });
+      this.layoutCtrl.apply();
+    });
+    addComponentToggle('显示底部 Dock 栏', layout.showDock !== false, async (checked) => {
+      await this.updateSettings((d) => {
+        d.layout.showDock = checked;
+      });
+      this.layoutCtrl.apply();
+    });
     addToggle('在搜索框上方显示大号时钟', 'showHeroClock');
-    addToggle('隐藏快捷图标下方文字（极简风）', 'hideShortcutLabels');
+    addToggle('隐藏快捷图标下方文字', 'hideShortcutLabels');
 
     const introCard = document.createElement('div');
     introCard.className = 'panel-card';
@@ -637,8 +673,8 @@ export class SettingsDrawer {
     introField.innerHTML = `
       <span>新标签页开场风格</span>
       <select>
-        <option value="stagger">极客错峰浮现（丝滑零阻塞）</option>
-        <option value="prism">棱镜光幕扫过（点击可跳过）</option>
+        <option value="stagger">极客错峰浮现</option>
+        <option value="prism">棱镜光幕扫过</option>
         <option value="none">关闭开场动画</option>
       </select>
     `;
@@ -789,20 +825,20 @@ export class SettingsDrawer {
       formCard.appendChild(field);
     };
 
-    addInput('方案名称（保存为方案时显示）', 'profileName', 'text', '例如：DeepSeek 联网 / 我的中转', activeProf?.name || '');
-    addInput('自定义接口地址 (Base URL 或完整 /chat/completions)', 'baseUrl', 'url', 'https://api.openai.com/v1');
-    addInput('API Key（本地接口可留空）', 'apiKey', 'password', 'sk-...');
-    addInput('模型名称 (Model)', 'model', 'text', 'gpt-4o-mini');
+    addInput('方案名称', 'profileName', 'text', '例如：DeepSeek 联网 / 我的中转', activeProf?.name || '');
+    addInput('接口地址 Base URL', 'baseUrl', 'url', 'https://api.openai.com/v1');
+    addInput('API Key', 'apiKey', 'password', 'sk-...');
+    addInput('模型名称', 'model', 'text', 'gpt-4o-mini');
 
     // AI Search Engine selector (auto-updates catgirl persona system prompt)
     const engineField = document.createElement('label');
     engineField.className = 'field';
-    engineField.innerHTML = `<span>AI 配套搜索引擎（切换时自动更新猫娘人格与推荐链接模板）</span><select></select>`;
+    engineField.innerHTML = `<span>AI 配套搜索引擎</span><select></select>`;
     const engineSel = engineField.querySelector('select');
     for (const [engId, engInfo] of Object.entries(AI_SEARCH_ENGINES)) {
       const opt = document.createElement('option');
       opt.value = engId;
-      opt.textContent = `${engInfo.name} (${engInfo.urlTemplate.replace('{query}', '...')})`;
+      opt.textContent = engInfo.name;
       engineSel.appendChild(opt);
     }
     engineSel.value = ai.searchEngine || 'google';
@@ -814,7 +850,7 @@ export class SettingsDrawer {
     promptField.className = 'field';
     const promptHead = document.createElement('div');
     promptHead.style.cssText = 'display:flex;align-items:center;justify-content:space-between;';
-    promptHead.innerHTML = `<span>系统提示词 / 人格设定（默认：猫娘搜索总结）</span>`;
+    promptHead.innerHTML = `<span>系统提示词 / 人格设定</span>`;
     const resetPromptBtn = document.createElement('button');
     resetPromptBtn.type = 'button';
     resetPromptBtn.className = 'bm-mini-btn';
@@ -836,9 +872,9 @@ export class SettingsDrawer {
       promptArea.value = buildAiSystemPrompt(engineSel.value);
     });
 
-    addInput('自定义请求头 JSON（可选）', 'extraHeaders', 'text', '{"X-Title":"SsPrism"}');
-    addInput('自定义扩展参数 JSON（可选，如开启联网）', 'extraBody', 'text', '{"enable_search":true}');
-    addInput('估算单价 ($ / 1M Tokens，用于状态栏统计)', 'pricePerMillion', 'number', '0.6');
+    addInput('自定义请求头 JSON', 'extraHeaders', 'text', '{"X-Title":"SsPrism"}');
+    addInput('自定义扩展参数 JSON', 'extraBody', 'text', '{"enable_search":true}');
+    addInput('估算单价 ($ / 1M Tokens)', 'pricePerMillion', 'number', '0.6');
 
     const readCurrentForm = () => ({
       baseUrl: inputs.baseUrl.value.trim(),
@@ -925,7 +961,7 @@ export class SettingsDrawer {
       <div class="panel-card-title">
         <span>🌐 联网搜索与网页抓取引擎 <span class="beta-tag">BETA</span></span>
       </div>
-      <p class="panel-desc">支持免费内置抓取，或接入 DeepSeek Search & Fetch API（自研引擎 + Markdown 抓取，可给任意模型做联网外挂）。</p>
+      <p class="panel-desc">支持内置抓取，或接入 DeepSeek Search & Fetch API。</p>
       <p class="panel-desc" style="color:var(--ctp-yellow);">⚠️ Beta 说明：该功能仍在持续完善中，抓取效果受目标网站访问策略影响。</p>
     `;
 
@@ -934,8 +970,8 @@ export class SettingsDrawer {
     provField.innerHTML = `
       <span>搜索提供方</span>
       <select>
-        <option value="builtin">内置免费抓取（Bing / DuckDuckGo + 网页直读）</option>
-        <option value="deepseek">DeepSeek Search & Fetch API（官方自研引擎）</option>
+        <option value="builtin">内置抓取</option>
+        <option value="deepseek">DeepSeek Search & Fetch API</option>
       </select>
     `;
     const provSel = provField.querySelector('select');
@@ -962,7 +998,7 @@ export class SettingsDrawer {
 
       const dsKeyField = document.createElement('label');
       dsKeyField.className = 'field';
-      dsKeyField.innerHTML = `<span>DeepSeek API Key（若上方模型已是 DeepSeek 官方可留空自动复用）</span><input type="password" placeholder="sk-..." />`;
+      dsKeyField.innerHTML = `<span>DeepSeek API Key</span><input type="password" placeholder="sk-..." />`;
       const dsKeyIn = dsKeyField.querySelector('input');
       dsKeyIn.value = ai.deepseekSearchApiKey || '';
       dsKeyIn.addEventListener('change', async () => {
@@ -1087,11 +1123,11 @@ export class SettingsDrawer {
     addToggle('显示 AI 模型、tok/s 与费用分段', 'showAi');
     addToggle('显示本地壁纸服务连接状态', 'showService');
     addToggle('显示今日 / 本周时间进度条', 'showProgress');
-    addToggle('显示实时天气温度（wttr.in）', 'showWeather');
+    addToggle('显示实时天气温度', 'showWeather');
 
     const cityField = document.createElement('label');
     cityField.className = 'field';
-    cityField.innerHTML = `<span>天气城市（auto 为自动定位，可填 Beijing / Tokyo 等）</span><input type="text" value="${sb.weatherCity || 'auto'}" />`;
+    cityField.innerHTML = `<span>天气城市</span><input type="text" placeholder="auto / Beijing / Tokyo" value="${sb.weatherCity || 'auto'}" />`;
     cityField.querySelector('input').addEventListener('change', async (e) => {
       await this.updateSettings((d) => {
         d.statusbar.weatherCity = e.target.value.trim() || 'auto';
@@ -1214,7 +1250,7 @@ export class SettingsDrawer {
     snapForm.className = 'bm-toolbar';
     const snapNameIn = document.createElement('input');
     snapNameIn.type = 'text';
-    snapNameIn.placeholder = '快照名称（如：工作模式 / 赏图极简）';
+    snapNameIn.placeholder = '输入快照名称...';
     const snapSaveBtn = document.createElement('button');
     snapSaveBtn.type = 'button';
     snapSaveBtn.className = 'btn-primary';
@@ -1298,7 +1334,7 @@ export class SettingsDrawer {
     backupCard.className = 'panel-card';
     backupCard.innerHTML = `
       <div class="panel-card-title"><span>JSON 配置导出与导入</span></div>
-      <p class="panel-desc">导出完整配置文件（含布局、Panel、便签、AI 方案与外观），可在任意电脑一键导入恢复。</p>
+      <p class="panel-desc">导出或导入完整配置文件，可在任意电脑一键恢复。</p>
     `;
     const btnRow = document.createElement('div');
     btnRow.className = 'btn-row';
@@ -1428,7 +1464,7 @@ export class SettingsDrawer {
         <span>版本与更新检查</span>
         <span style="font-family:var(--font-mono);font-size:11px;color:var(--ctp-sky);">v${curVer}</span>
       </div>
-      <p class="panel-desc">自动检测 GitHub Releases 新版本（每 24 小时静默检查一次）。</p>
+      <p class="panel-desc">自动检测 GitHub Releases 新版本。</p>
     `;
     const updateStatus = document.createElement('p');
     updateStatus.className = 'panel-desc';

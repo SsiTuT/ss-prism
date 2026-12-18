@@ -187,6 +187,8 @@ async function bootstrap() {
 
   const ctxMenu = new ContextMenuController({
     getSettings,
+    updateSettings,
+    statusBar,
     wallpaperEngine,
     shortcutsCtrl,
     layoutCtrl,

@@ -1,6 +1,8 @@
 export class ContextMenuController {
   constructor({
     getSettings,
+    updateSettings,
+    statusBar,
     wallpaperEngine,
     shortcutsCtrl,
     layoutCtrl,
@@ -11,6 +13,8 @@ export class ContextMenuController {
     onTogglePure,
   }) {
     this.getSettings = getSettings;
+    this.updateSettings = updateSettings;
+    this.statusBar = statusBar;
     this.wallpaperEngine = wallpaperEngine;
     this.shortcutsCtrl = shortcutsCtrl;
     this.layoutCtrl = layoutCtrl;
@@ -86,6 +90,28 @@ export class ContextMenuController {
     this.menuEl.appendChild(sep);
   }
 
+  addWidgetPickerRow(pos) {
+    const row = document.createElement('div');
+    row.className = 'ctx-widget-row';
+    const defs = [
+      { type: 'todo', icon: '✓', label: '待办' },
+      { type: 'note', icon: '✎', label: '便签' },
+      { type: 'countdown', icon: '⏳', label: '倒数日' },
+    ];
+    for (const d of defs) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ctx-widget-btn';
+      btn.textContent = `${d.icon} ${d.label}`;
+      btn.addEventListener('click', async () => {
+        this.close();
+        await this.widgetsCtrl.addWidget(d.type, pos);
+      });
+      row.appendChild(btn);
+    }
+    this.menuEl.appendChild(row);
+  }
+
   openForEvent(e) {
     this.menuEl.innerHTML = '';
 
@@ -120,7 +146,7 @@ export class ContextMenuController {
       const panelId = panelEl.dataset.panelId;
       this.addItem({
         icon: '🎨',
-        label: '自定义此 Panel 外观（毛玻璃/透明度）',
+        label: '自定义此 Panel 外观',
         onClick: () => this.panelsCtrl.openModal(panelId),
       });
       this.addItem({
@@ -133,6 +159,47 @@ export class ContextMenuController {
         label: '删除此 Panel 栏',
         danger: true,
         onClick: () => this.panelsCtrl.deletePanel(panelId),
+      });
+      this.addSep();
+    }
+
+    const hitSearch = e.target.closest('#search-container');
+    const hitStatusBar = e.target.closest('#status-bar');
+    const hitDockBg = e.target.closest('#bottom-dock') && !itemEl;
+    if (hitSearch && this.updateSettings) {
+      this.addItem({
+        icon: '🙈',
+        label: '隐藏搜索框',
+        onClick: async () => {
+          await this.updateSettings((d) => {
+            d.layout.showSearch = false;
+          });
+          this.layoutCtrl.apply();
+        },
+      });
+      this.addSep();
+    } else if (hitStatusBar && this.updateSettings) {
+      this.addItem({
+        icon: '🙈',
+        label: '隐藏顶部状态栏',
+        onClick: async () => {
+          await this.updateSettings((d) => {
+            d.statusbar.enabled = false;
+          });
+          this.statusBar?.render();
+        },
+      });
+      this.addSep();
+    } else if (hitDockBg && this.updateSettings) {
+      this.addItem({
+        icon: '🙈',
+        label: '隐藏底部 Dock 栏',
+        onClick: async () => {
+          await this.updateSettings((d) => {
+            d.layout.showDock = false;
+          });
+          this.layoutCtrl.apply();
+        },
       });
       this.addSep();
     }
@@ -152,23 +219,31 @@ export class ContextMenuController {
       label: '新建自定义 Panel 栏',
       onClick: () => this.panelsCtrl.createPanel({ x: e.clientX, y: e.clientY }),
     });
-    this.addItem({
-      icon: '✓',
-      label: '添加桌面待办 / 便签 / 倒数日',
-      onClick: () => this.widgetsCtrl.addWidget('todo', { x: e.clientX, y: e.clientY }),
-    });
+    this.addWidgetPickerRow({ x: e.clientX, y: e.clientY });
     this.addItem({
       icon: '⊞',
-      label: '打开应用启动台 (Launchpad)',
+      label: '打开应用启动台',
       kbd: 'Alt+A',
       onClick: () => this.launchpadCtrl?.open(),
     });
     this.addItem({
       icon: '🔖',
-      label: '管理 Edge 书签',
+      label: '管理浏览器书签',
       kbd: 'Ctrl+B',
       onClick: () => this.onOpenDrawer('bookmarks'),
     });
+    if (this.getSettings().layout?.showSearch === false && this.updateSettings) {
+      this.addItem({
+        icon: '👁',
+        label: '显示搜索框',
+        onClick: async () => {
+          await this.updateSettings((d) => {
+            d.layout.showSearch = true;
+          });
+          this.layoutCtrl.apply();
+        },
+      });
+    }
 
     this.addSep();
 

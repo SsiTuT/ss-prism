@@ -82,7 +82,7 @@
               id="ai-followup-input"
               type="text"
               autocomplete="off"
-              placeholder="继续追问（保留当前上下文）..."
+              placeholder="继续追问..."
             />
             <button id="ai-followup-send" type="submit" class="btn-primary">追问</button>
           </form>
@@ -162,7 +162,7 @@
       <div class="lp-top">
         <div class="lp-search-wrap glass-surface">
           <span class="lp-search-icon">⌕</span>
-          <input id="lp-search" type="text" autocomplete="off" placeholder="搜索全部应用、Panel 与 Edge 书签（回车打开首个）..." />
+          <input id="lp-search" type="text" autocomplete="off" placeholder="搜索全部应用、Panel 与书签..." />
           <button id="lp-add-btn" type="button" class="btn-ghost" title="新建快捷图标">＋ 添加</button>
           <button id="lp-close-btn" type="button" class="btn-ghost" title="关闭 (Esc)">✕</button>
         </div>
@@ -210,10 +210,10 @@
         <input id="sc-url" type="url" placeholder="https://github.com" />
       </label>
       <label class="field">
-        <span>自定义图标（输入 URL 或上传本地图片）</span>
+        <span>自定义图标</span>
         <div class="icon-upload-row">
           <div id="sc-icon-preview" class="sc-icon-preview">?</div>
-          <input id="sc-icon" type="text" placeholder="图标 URL（留空自动获取）" />
+          <input id="sc-icon" type="text" placeholder="图标 URL" />
           <input id="sc-icon-file" type="file" accept="image/*" class="hidden" />
           <button id="sc-icon-upload" type="button" class="btn-ghost">上传图片</button>
           <button id="sc-icon-clear" type="button" class="btn-ghost" title="清除自定义图片">✕</button>
@@ -222,8 +222,8 @@
       <div class="slider-row">
         <span>图标图片填充方式</span>
         <select id="sc-icon-fit">
-          <option value="contain">居中留白（适合网站图标）</option>
-          <option value="cover">铺满圆角（适合本地照片/头像）</option>
+          <option value="contain">居中留白</option>
+          <option value="cover">铺满圆角</option>
         </select>
       </div>
       <div class="slider-row">
