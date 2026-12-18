@@ -30,6 +30,7 @@ export class WallpaperEngine {
     this.auroraRaf = null;
     this.rotateTimer = null;
     this.objectUrls = [];
+    this.thumbCache = new Map();
 
     this.state = {
       helperOnline: false,
@@ -349,6 +350,87 @@ export class WallpaperEngine {
       await this.playItem(this.getAllPlayableItems()[0]);
     }
     this.emit();
+  }
+
+  async generateThumbnail(item) {
+    if (item.previewUrl) return item.previewUrl;
+    if (this.thumbCache.has(item.id)) return this.thumbCache.get(item.id);
+    if (item.type === 'aurora' || item.type === 'web') return null;
+
+    let file = null;
+    try {
+      if (item.source === 'local-db' && item.blob) {
+        file = item.blob;
+      } else if (item.source === 'folder' && item.fileHandle) {
+        file = await item.fileHandle.getFile();
+      }
+    } catch {
+      return null;
+    }
+    if (!file) return null;
+
+    let thumbUrl = null;
+    if (item.type === 'image') {
+      try {
+        const bmp = await createImageBitmap(file);
+        const scale = Math.min(1, 320 / Math.max(bmp.width, bmp.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(bmp.width * scale));
+        canvas.height = Math.max(1, Math.round(bmp.height * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+        bmp.close();
+        thumbUrl = canvas.toDataURL('image/jpeg', 0.8);
+      } catch {
+        thumbUrl = URL.createObjectURL(file);
+        this.objectUrls.push(thumbUrl);
+      }
+    } else if (item.type === 'video') {
+      thumbUrl = await new Promise((resolve) => {
+        const tempUrl = URL.createObjectURL(file);
+        const video = document.createElement('video');
+        video.muted = true;
+        video.playsInline = true;
+        video.preload = 'metadata';
+        let settled = false;
+        const done = (val) => {
+          if (settled) return;
+          settled = true;
+          URL.revokeObjectURL(tempUrl);
+          video.src = '';
+          resolve(val);
+        };
+        const timer = setTimeout(() => done(null), 4000);
+        video.addEventListener('loadeddata', () => {
+          video.currentTime = Math.min(0.8, (video.duration || 1) * 0.1);
+        }, { once: true });
+        video.addEventListener('seeked', () => {
+          clearTimeout(timer);
+          try {
+            const canvas = document.createElement('canvas');
+            const w = 320;
+            const h = Math.max(1, Math.round((video.videoHeight / Math.max(1, video.videoWidth)) * w));
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext('2d').drawImage(video, 0, 0, w, h);
+            done(canvas.toDataURL('image/jpeg', 0.78));
+          } catch {
+            done(null);
+          }
+        }, { once: true });
+        video.addEventListener('error', () => {
+          clearTimeout(timer);
+          done(null);
+        }, { once: true });
+        video.src = tempUrl;
+      });
+    }
+
+    if (thumbUrl) {
+      this.thumbCache.set(item.id, thumbUrl);
+      item.previewUrl = thumbUrl;
+    }
+    return thumbUrl;
   }
 
   async resolveMediaUrl(item) {

@@ -323,6 +323,26 @@ export class SettingsDrawer {
     const grid = document.createElement('div');
     grid.className = 'wp-grid';
 
+    const thumbObserver = new IntersectionObserver(
+      (entries, obs) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const phEl = entry.target;
+          obs.unobserve(phEl);
+          const item = phEl._wpItem;
+          if (!item) continue;
+          this.wallpaperEngine.generateThumbnail(item).then((url) => {
+            if (!url || !phEl.isConnected) return;
+            const img = document.createElement('img');
+            img.className = 'wp-thumb';
+            img.src = url;
+            phEl.replaceWith(img);
+          });
+        }
+      },
+      { root: this.contentEl, rootMargin: '120px' }
+    );
+
     for (const item of filtered) {
       const card = document.createElement('div');
       card.className = `wp-card${snap.currentItem?.id === item.id ? ' active' : ''}`;
@@ -350,6 +370,10 @@ export class SettingsDrawer {
         ph.className = 'wp-thumb-placeholder';
         ph.textContent = item.type === 'aurora' ? '✦ SSPRISM AURORA' : item.type.toUpperCase();
         card.appendChild(ph);
+        if (item.source === 'folder' || item.source === 'local-db') {
+          ph._wpItem = item;
+          thumbObserver.observe(ph);
+        }
       }
 
       const meta = document.createElement('div');
