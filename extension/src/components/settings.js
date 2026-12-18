@@ -102,12 +102,12 @@ export class SettingsDrawer {
     const settings = this.getSettings();
     const snap = this.wallpaperEngine.getSnapshot();
 
-    // Card 1: Plan B Local Helper
+    // Card 1: Wallpaper Engine Local Helper
     const helperCard = document.createElement('div');
     helperCard.className = 'panel-card';
     helperCard.innerHTML = `
       <div class="panel-card-title">
-        <span>方案 B · Wallpaper Engine 本地服务</span>
+        <span>Wallpaper Engine 本地服务</span>
         <span style="color:${snap.helperOnline ? 'var(--ctp-green)' : 'var(--ctp-yellow)'};font-family:var(--font-mono);font-size:11px;">
           ${snap.helperOnline ? '● 已连接' : '○ 未连接'}
         </span>
@@ -116,7 +116,7 @@ export class SettingsDrawer {
         ${
           snap.helperOnline
             ? `已自动扫描 ${snap.helperDirs.length} 个目录，发现 ${snap.helperItems.length} 个壁纸项目。`
-            : '运行项目中的 local-helper/start-helper.bat 后，即可全自动读取 Steam 431960 动态壁纸库。'
+            : '启动本地配套服务（local-helper/start-helper.bat）后，即可自动读取 Steam Wallpaper Engine 动态壁纸库。'
         }
       </p>
     `;
@@ -130,14 +130,14 @@ export class SettingsDrawer {
     helperRow.appendChild(reconnectBtn);
     helperCard.appendChild(helperRow);
 
-    // Card 2: Plan A Browser Folder + File Import
+    // Card 2: Local Media & Folder Import
     const localCard = document.createElement('div');
     localCard.className = 'panel-card';
     localCard.innerHTML = `
       <div class="panel-card-title">
-        <span>方案 A · 纯浏览器读取（零后台依赖）</span>
+        <span>本地壁纸与文件夹导入</span>
       </div>
-      <p class="panel-desc">直接导入本地 MP4/WebM 视频（持久存入浏览器），或授权一次 Steam 431960 / 壁纸文件夹。</p>
+      <p class="panel-desc">直接导入本地 MP4 / WebM 视频与高清图片，或授权本地壁纸文件夹即刻播放。</p>
     `;
     const localBtns = document.createElement('div');
     localBtns.className = 'btn-row';

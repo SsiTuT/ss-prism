@@ -109,7 +109,7 @@ export class BookmarksController {
       card.className = 'panel-card';
       card.innerHTML = `
         <div class="panel-card-title"><span>Edge 书签管理</span></div>
-        <p class="panel-desc">未检测到浏览器书签权限。请在 edge://extensions 中刷新扩展以启用 bookmarks 权限。</p>
+        <p class="panel-desc">未检测到书签访问权限，请在 Edge 扩展管理页重新启用或刷新扩展。</p>
       `;
       container.appendChild(card);
       return;
