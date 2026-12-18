@@ -22,44 +22,17 @@
 
 ## 🗺️ 功能架构一览（可视化图解）
 
-### 1. 桌面交互与壁纸工作流
-```mermaid
-flowchart LR
-  subgraph 壁纸来源
-    A1[本地视频 / 图片导入]
-    A2[授权本地壁纸文件夹]
-    A3[Wallpaper Engine 本地服务]
-  end
+### 1. 桌面交互与动态壁纸工作流
 
-  subgraph SsPrism 桌面层
-    B1[动态壁纸舞台<br/>裁剪/适应/平铺/随机/省电暂停]
-    B2[毛玻璃 & 真实磨砂质感<br/>壁纸自适应光晕]
-    B3[独立桌面图标 + 底部 Dock<br/>磁吸放入 · 同类对齐]
-    B4[自定义 Panel & 桌面便签<br/>待办 / 备忘 / 倒数日]
-    B5[全屏应用启动台 Launchpad<br/>Alt+A 秒搜应用与书签]
-  end
-
-  A1 --> B1
-  A2 --> B1
-  A3 --> B1
-  B1 --> B2
-  B2 --> B3
-  B2 --> B4
-  B3 --> B5
-```
+<p align="center">
+  <img src="docs/workflow-desktop.jpg" alt="SsPrism 桌面与动态壁纸工作流" width="100%" />
+</p>
 
 ### 2. AI 联网增强与多轮对话流程 `BETA`
-```mermaid
-flowchart LR
-  U[用户输入问题或贴入网址] --> C{开启 🌐 联网增强?}
-  C -- 关闭 --> M[直接调用已选 AI 模型]
-  C -- 开启 --> S{联网提供方}
-  S -- 内置免费抓取 --> S1[GitHub API / 网页正文提取<br/>Bing & DuckDuckGo 实时摘要]
-  S -- DeepSeek Search/Fetch API --> S2[POST /v1/tools/search 自研搜索<br/>POST /v1/tools/fetch Markdown 抓取]
-  S1 --> M
-  S2 --> M
-  M --> R[高对比度毛玻璃回答卡片<br/>流式输出 + 推荐直达链接 + 多轮追问]
-```
+
+<p align="center">
+  <img src="docs/workflow-ai.jpg" alt="SsPrism AI 联网增强流程 (Beta)" width="100%" />
+</p>
 
 ---
 
