@@ -2,7 +2,7 @@
 
 # ◈ SsPrism
 
-**高颜值毛玻璃与动态壁纸浏览器新标签页（支持 Edge / Chrome / Firefox）**
+**高颜值毛玻璃与动态壁纸浏览器新标签页（支持 Edge / Chrome / 夸克 PC / Firefox）**
 
 支持本地视频与 Wallpaper Engine 动态壁纸 · 真实磨砂质感 · 自由桌面与自定义 Panel · 应用启动台 · 书签联动 · 多轮 AI 联网搜索
 
@@ -54,11 +54,16 @@
 
 前往本仓库的 [**Releases 页面**](https://github.com/SsiTuT/ss-prism/releases) 下载对应浏览器的压缩包（或直接克隆本仓库）：
 
-### Microsoft Edge / Google Chrome（通用，零改动）
+### Microsoft Edge / Google Chrome / 夸克浏览器 PC 版（通用）
 1. 下载 `ssprism-chromium-v*.zip` 并解压到本地文件夹（或使用仓库内的 `extension/` 文件夹）。
-2. 地址栏打开 `edge://extensions`（Edge）或 `chrome://extensions`（Chrome）。
+2. 地址栏打开 `edge://extensions`（Edge）或 `chrome://extensions`（Chrome / 夸克 PC）。
 3. 开启 **开发人员模式 / 开发者模式**。
 4. 点击 **加载解压缩的扩展**，选择解压后的文件夹，新建标签页即可使用。
+
+> [!NOTE]
+> **夸克浏览器 PC 版兼容性说明**：
+> - 夸克 PC 版与 Edge / Chrome **共用同一个 `ssprism-chromium-v*.zip` 安装包**，无需单独版本（夸克手机端不支持桌面扩展）。
+> - 由于夸克 PC 版默认锁定了原生 `chrome_url_overrides.newtab` 接管（会强行打开 `chrome://new-tab-page/`），SsPrism 已内置后台自动重定向兼容机制：按 `Ctrl+T` 或点 `+` 新建标签页时会自动跳转至 SsPrism（跳转瞬间可能略有闪动属正常现象）；同时也可以将右上角扩展栏的 **SsPrism 图标** 固定，点击一键直达。
 
 ### Mozilla Firefox `BETA`
 1. 下载 `ssprism-firefox-v*.zip`（已内置 Firefox Manifest 适配）。
@@ -74,6 +79,7 @@
     - **Windows**：双击 `start-helper.bat` 临时启动，或双击 `install-autostart.bat` 设为开机静默自启（取消运行 `uninstall-autostart.bat`）。
     - **Linux**：运行 `chmod +x *.sh && ./start-helper.sh` 临时启动，或运行 `./install-autostart.sh` 注册 `systemd --user` / XDG 开机自启（取消运行 `./uninstall-autostart.sh`，自动支持原生、Flatpak 与 Snap 版 Steam 目录）。
   - 服务启动后，在扩展 **壁纸库** 中点击 **刷新 / 重连服务**，即可自动读取本地 Wallpaper Engine 壁纸库并流畅播放。
+  - **类型兼容说明**：原生支持 **Video（视频）** 与 **Web（网页互动）** 类型动态壁纸；Wallpaper Engine 专有闭源格式的 **Scene（场景）** 壁纸仅显示其静态 / GIF 封面预览图。
 
 ---
 
