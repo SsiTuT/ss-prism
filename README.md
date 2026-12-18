@@ -32,7 +32,7 @@
 
 ### 第一步：在 Edge 浏览器中加载扩展
 
-1. 下载本仓库代码并解压到本地目录（或使用 `git clone https://github.com/WssiEr/ss-prism.git`）。
+1. 下载本仓库代码并解压到本地目录（或使用 `git clone https://github.com/SsiTuT/ss-prism.git`）。
 2. 打开 Microsoft Edge，在地址栏输入并访问：`edge://extensions`
 3. 打开页面中的 **开发人员模式** 开关。
 4. 点击 **加载解压缩的扩展**，选择本项目中的 `extension` 文件夹。

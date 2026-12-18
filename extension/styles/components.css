@@ -175,7 +175,25 @@ body.pure-mode #app-shell {
 .sb-green { color: var(--ctp-green); }
 .sb-yellow { color: var(--ctp-yellow); }
 .sb-red { color: var(--ctp-red); }
+.sb-teal { color: var(--ctp-teal); }
 .sb-dim { color: var(--ctp-subtext0); }
+
+.sb-bm-seg {
+  background: rgba(148, 226, 213, 0.08);
+  border: 1px solid rgba(148, 226, 213, 0.16);
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.sb-bm-seg:hover {
+  background: rgba(148, 226, 213, 0.18);
+  border-color: rgba(148, 226, 213, 0.42);
+}
+
+.sb-bm-seg svg {
+  display: block;
+  flex-shrink: 0;
+}
 
 .sb-dot {
   width: 7px;
@@ -830,6 +848,47 @@ body.pure-mode #corner-controls:hover {
   color: var(--ctp-green);
   background: rgba(166, 227, 161, 0.18);
   box-shadow: 0 0 10px rgba(166, 227, 161, 0.35);
+}
+
+#ctrl-star {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--ctp-yellow);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  transition: background 0.16s ease, transform 0.18s var(--ease-spring), filter 0.18s ease;
+}
+
+#ctrl-star:hover {
+  background: rgba(249, 226, 175, 0.18);
+  transform: scale(1.12);
+  filter: drop-shadow(0 0 8px rgba(249, 226, 175, 0.6));
+}
+
+.star-tooltip {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: -12px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ctp-yellow);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px) scale(0.96);
+  transition: opacity 0.18s ease, transform 0.2s var(--ease-spring);
+}
+
+#ctrl-star:hover .star-tooltip {
+  opacity: 1;
+  transform: translateY(0) scale(1);
 }
 
 .ctrl-sep {
