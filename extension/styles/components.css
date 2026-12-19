@@ -718,7 +718,7 @@ body.pure-mode #desktop-icons-layer {
   left: 50%;
   top: 50%;
   pointer-events: auto;
-  transform: translate(calc(-50% + var(--item-x, 0px)), calc(-50% + var(--item-y, 0px))) scale(var(--item-scale, 1));
+  transform: translate(calc(-50% + var(--item-x, 0px)), calc(-50% + var(--item-y, 0px)));
   z-index: 6;
 }
 
@@ -731,7 +731,6 @@ body.pure-mode #desktop-icons-layer {
   text-decoration: none;
   color: var(--ctp-text);
   cursor: pointer;
-  transform: scale(var(--item-scale, 1));
   transition: opacity 0.15s ease;
   touch-action: none;
   -webkit-user-drag: none;
@@ -752,9 +751,9 @@ body.pure-mode #desktop-icons-layer {
 }
 
 .shortcut-tile {
-  width: var(--icon-size);
-  height: var(--icon-size);
-  border-radius: var(--icon-radius);
+  width: calc(var(--icon-size) * var(--item-scale, 1));
+  height: calc(var(--icon-size) * var(--item-scale, 1));
+  border-radius: calc(var(--icon-radius) * var(--item-scale, 1));
   background: rgba(24, 26, 40, 0.52);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
@@ -857,9 +856,9 @@ body.hide-shortcut-labels .shortcut-label {
 
 .dock-item {
   position: relative;
-  width: var(--dock-icon-size);
-  height: var(--dock-icon-size);
-  border-radius: calc(var(--icon-radius) * 0.98);
+  width: calc(var(--dock-icon-size) * var(--item-scale, 1));
+  height: calc(var(--dock-icon-size) * var(--item-scale, 1));
+  border-radius: calc(var(--icon-radius) * 0.98 * var(--item-scale, 1));
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.14);
   display: flex;
@@ -1707,14 +1706,15 @@ body.pure-mode #custom-panels-layer {
 
 .custom-panel-items {
   display: grid;
-  gap: 10px;
-  grid-auto-rows: var(--icon-size);
+  gap: 12px;
+  grid-auto-rows: minmax(var(--icon-size), max-content);
   align-items: center;
   justify-items: center;
   align-content: start;
   justify-content: start;
   width: 100%;
   flex: 1;
+  padding: 2px;
 }
 
 .custom-panel-items.is-empty {

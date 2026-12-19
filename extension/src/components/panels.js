@@ -235,7 +235,7 @@ export class PanelsController {
         });
 
         if (layoutMode === 'grid') {
-          itemsWrap.style.gridTemplateColumns = `repeat(${maxCol + 1}, var(--icon-size))`;
+          itemsWrap.style.gridTemplateColumns = `repeat(${maxCol + 1}, minmax(var(--icon-size), max-content))`;
         }
 
         items.forEach((item, idx) => {
@@ -509,7 +509,7 @@ export class PanelsController {
     if (wrap && !wrap.classList.contains('is-empty')) {
       wrap.className = `custom-panel-items layout-${vals.layout}`;
       wrap.style.gridTemplateColumns =
-        vals.layout === 'grid' ? `repeat(${vals.columns}, var(--icon-size))` : '';
+        vals.layout === 'grid' ? `repeat(${vals.columns}, minmax(var(--icon-size), max-content))` : '';
     }
   }
 

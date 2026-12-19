@@ -310,11 +310,12 @@ export class ShortcutsController {
     if (target.panelId && wrap.classList.contains('layout-grid')) {
       const panel = (this.getSettings().panels || []).find((p) => p.id === target.panelId);
       const iconSize = Number(this.getSettings().appearance.iconSize || 52);
-      const step = iconSize + 10;
+      const otherItems = (panel?.items || []).filter((x) => x.id !== draggedId);
+      const maxScale = otherItems.reduce((m, it) => Math.max(m, Number(it.scale || 1)), 1);
+      const step = iconSize * maxScale + 12;
       const wrapRect = wrap.getBoundingClientRect();
       const baseCols = Math.max(1, Number(panel?.columns || 3));
 
-      const otherItems = (panel?.items || []).filter((x) => x.id !== draggedId);
       let maxRow = -1;
       let maxCol = baseCols - 1;
       otherItems.forEach((it, idx) => {
@@ -334,7 +335,7 @@ export class ShortcutsController {
         this.lastPreviewKey = key;
         wrap.classList.remove('is-empty');
         const neededCols = Math.max(baseCols, maxCol + 1, targetCol + 1);
-        wrap.style.gridTemplateColumns = `repeat(${neededCols}, var(--icon-size))`;
+        wrap.style.gridTemplateColumns = `repeat(${neededCols}, minmax(var(--icon-size), max-content))`;
         this.dropPreviewEl.style.gridColumn = String(targetCol + 1);
         this.dropPreviewEl.style.gridRow = String(targetRow + 1);
         if (this.dropPreviewEl.parentElement !== wrap) {
@@ -848,7 +849,7 @@ export class ShortcutsController {
         a.href = item.url;
         a.title = `${item.name}（拖动移出/吸附 · 右键菜单）`;
         if (item.scale && item.scale !== 1) {
-          a.style.transform = `scale(${item.scale})`;
+          a.style.setProperty('--item-scale', String(item.scale));
         }
 
         const editBtn = document.createElement('button');
