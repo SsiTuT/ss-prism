@@ -1,4 +1,4 @@
-const SNAP_PX = 6;
+const SNAP_PX = 8;
 
 let layerEl = null;
 
@@ -75,6 +75,8 @@ export function computeAndRenderAlignment(candidateRect, group = 'panel', exclud
       [cLeft, ref.left],
       [cRight, ref.right],
       [cCenterX, ref.centerX],
+      [cLeft, ref.right],
+      [cRight, ref.left],
     ];
     for (const [mine, theirs] of xPairs) {
       const diff = theirs - mine;
@@ -88,9 +90,63 @@ export function computeAndRenderAlignment(candidateRect, group = 'panel', exclud
         [cTop, ref.top],
         [cBottom, ref.bottom],
         [cCenterY, ref.centerY],
+        [cTop, ref.bottom],
+        [cBottom, ref.top],
       ];
       for (const [mine, theirs] of yPairs) {
         const diff = theirs - mine;
+        if (Math.abs(diff) <= SNAP_PX && (!bestY || Math.abs(diff) < Math.abs(bestY.diff))) {
+          bestY = { diff, guidePos: theirs };
+        }
+      }
+    }
+  }
+
+  const layer = getLayer();
+  if (layer) {
+    layer.innerHTML = '';
+    if (bestX) {
+      const line = document.createElement('div');
+      line.className = 'align-guide-v';
+      line.style.left = `${Math.round(bestX.guidePos)}px`;
+      layer.appendChild(line);
+    }
+    if (bestY) {
+      const line = document.createElement('div');
+      line.className = 'align-guide-h';
+      line.style.top = `${Math.round(bestY.guidePos)}px`;
+      layer.appendChild(line);
+    }
+  }
+
+  return {
+    dx: bestX ? Math.round(bestX.diff) : 0,
+    dy: bestY ? Math.round(bestY.diff) : 0,
+  };
+}
+
+export function computeEdgeResizeAlignment({ edgeX = null, edgeY = null }, group = 'panel', excludeEls = []) {
+  const refs = collectReferenceTargets(group, excludeEls);
+  if (!refs.length) {
+    clearAlignmentGuides();
+    return { dx: 0, dy: 0 };
+  }
+
+  let bestX = null;
+  let bestY = null;
+
+  for (const ref of refs) {
+    if (edgeX !== null) {
+      for (const theirs of [ref.left, ref.right, ref.centerX]) {
+        const diff = theirs - edgeX;
+        if (Math.abs(diff) <= SNAP_PX && (!bestX || Math.abs(diff) < Math.abs(bestX.diff))) {
+          bestX = { diff, guidePos: theirs };
+        }
+      }
+    }
+    if (edgeY !== null && ref.top > -90000) {
+      for (const theirs of [ref.top, ref.bottom, ref.centerY]) {
+        const diff = theirs - edgeY;
         if (Math.abs(diff) <= SNAP_PX && (!bestY || Math.abs(diff) < Math.abs(bestY.diff))) {
           bestY = { diff, guidePos: theirs };
         }

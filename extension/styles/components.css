@@ -1746,7 +1746,18 @@ body.pure-mode #custom-panels-layer {
   white-space: nowrap;
 }
 
-/* Subtle Hairline L-Bracket 4-Corner Resize Handles */
+/* 4-Edge + 4-Corner 8-Way Free Resize Handles */
+.panel-edge-handle {
+  position: absolute;
+  z-index: 5;
+  touch-action: none;
+}
+
+.panel-edge-handle.n { top: -3px; left: 16px; right: 16px; height: 7px; cursor: ns-resize; }
+.panel-edge-handle.s { bottom: -3px; left: 16px; right: 16px; height: 7px; cursor: ns-resize; }
+.panel-edge-handle.w { left: -3px; top: 16px; bottom: 16px; width: 7px; cursor: ew-resize; }
+.panel-edge-handle.e { right: -3px; top: 16px; bottom: 16px; width: 7px; cursor: ew-resize; }
+
 .panel-corner-handle {
   position: absolute;
   width: 16px;

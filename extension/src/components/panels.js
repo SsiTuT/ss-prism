@@ -1,4 +1,4 @@
-import { computeAndRenderAlignment, clearAlignmentGuides } from '../utils/align.js';
+import { computeAndRenderAlignment, computeEdgeResizeAlignment, clearAlignmentGuides } from '../utils/align.js';
 
 function hexToRgb(hex) {
   const clean = (hex || '#141622').replace('#', '');
@@ -163,12 +163,19 @@ export class PanelsController {
       box.addEventListener('dragstart', (e) => e.preventDefault());
       this.applyPanelStyle(box, panel);
 
-      // Subtle 4-Corner 2D Resize Handles
+      // 4-Edge + 4-Corner 8-Way Free Resize Handles
+      for (const edge of ['n', 's', 'w', 'e']) {
+        const edgeHandle = document.createElement('div');
+        edgeHandle.className = `panel-edge-handle ${edge}`;
+        edgeHandle.title = '拖动四边自由调整 Panel 大小';
+        this.attachResize(edgeHandle, box, panel, edge);
+        box.appendChild(edgeHandle);
+      }
       for (const corner of ['nw', 'ne', 'sw', 'se']) {
         const handle = document.createElement('div');
         handle.className = `panel-corner-handle ${corner}`;
         handle.title = '拖动四角自由调整 Panel 宽高';
-        this.attachCornerResize(handle, box, panel, corner);
+        this.attachResize(handle, box, panel, corner);
         box.appendChild(handle);
       }
 
@@ -183,6 +190,15 @@ export class PanelsController {
 
         const actions = document.createElement('div');
         actions.className = 'custom-panel-actions';
+
+        const tidyBtn = document.createElement('button');
+        tidyBtn.type = 'button';
+        tidyBtn.textContent = '⊞';
+        tidyBtn.title = '自动整理此 Panel 内图标与尺寸';
+        tidyBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.tidyPanel(panel.id);
+        });
 
         const addIconBtn = document.createElement('button');
         addIconBtn.type = 'button';
@@ -202,7 +218,7 @@ export class PanelsController {
           this.openModal(panel.id);
         });
 
-        actions.append(addIconBtn, cfgBtn);
+        actions.append(tidyBtn, addIconBtn, cfgBtn);
         header.append(title, actions);
         this.attachPanelDrag(header, box, panel);
         box.appendChild(header);
@@ -285,7 +301,25 @@ export class PanelsController {
     }
   }
 
-  attachCornerResize(handleEl, panelEl, panel, corner) {
+  async tidyPanel(panelId) {
+    await this.updateSettings((draft) => {
+      const target = (draft.panels || []).find((p) => p.id === panelId);
+      if (!target) return;
+      const items = target.items || [];
+      const cols = Math.max(1, Number(target.columns || 3));
+      const effectiveCols = items.length > 0 ? Math.min(cols, items.length) : cols;
+      items.forEach((it, idx) => {
+        it.gridCol = idx % effectiveCols;
+        it.gridRow = Math.floor(idx / effectiveCols);
+      });
+      target.columns = effectiveCols;
+      target.customWidth = 0;
+      target.customHeight = 0;
+    });
+    this.render();
+  }
+
+  attachResize(handleEl, panelEl, panel, dir) {
     handleEl.addEventListener('dragstart', (e) => e.preventDefault());
     handleEl.addEventListener('pointerdown', (downEvent) => {
       if (downEvent.button !== 0) return;
@@ -297,10 +331,12 @@ export class PanelsController {
       const startY = downEvent.clientY;
       const origWidth = origRect.width;
       const origHeight = origRect.height;
-      const dirX = corner.includes('w') ? -1 : 1;
-      const dirY = corner.includes('n') ? -1 : 1;
+      const hasX = dir.includes('e') || dir.includes('w');
+      const hasY = dir.includes('n') || dir.includes('s');
+      const dirX = dir.includes('w') ? -1 : 1;
+      const dirY = dir.includes('n') ? -1 : 1;
 
-      // Pin the exact opposite corner in viewport coordinates so it NEVER drifts
+      // Pin the opposite edge(s) in viewport coordinates so they NEVER drift
       const anchorX = dirX === 1 ? origRect.left : origRect.right;
       const anchorY = dirY === 1 ? origRect.top : origRect.bottom;
 
@@ -328,14 +364,25 @@ export class PanelsController {
           onUp();
           return;
         }
-        const dx = e.clientX - startX;
-        const dy = e.clientY - startY;
+        const dx = hasX ? e.clientX - startX : 0;
+        const dy = hasY ? e.clientY - startY : 0;
 
-        const desiredW = Math.max(96, Math.min(820, Math.round(origWidth + dx * dirX)));
-        const desiredH = Math.max(76, Math.min(720, Math.round(origHeight + dy * dirY)));
+        let desiredW = hasX ? Math.max(96, Math.min(820, Math.round(origWidth + dx * dirX))) : Math.round(origWidth);
+        let desiredH = hasY ? Math.max(76, Math.min(720, Math.round(origHeight + dy * dirY))) : Math.round(origHeight);
 
-        // Live reflow grid items when column count changes during resize
-        if (itemsWrap && !itemsWrap.classList.contains('is-empty') && layoutMode === 'grid') {
+        // Snap moving edge(s) to other Panels & Widgets along X / Y axes
+        const movingEdgeX = hasX ? (dirX === 1 ? anchorX + desiredW : anchorX - desiredW) : null;
+        const movingEdgeY = hasY ? (dirY === 1 ? anchorY + desiredH : anchorY - desiredH) : null;
+        const edgeSnap = computeEdgeResizeAlignment({ edgeX: movingEdgeX, edgeY: movingEdgeY }, 'panel', [panelEl]);
+        if (hasX && edgeSnap.dx) {
+          desiredW = Math.max(96, Math.min(820, desiredW + edgeSnap.dx * dirX));
+        }
+        if (hasY && edgeSnap.dy) {
+          desiredH = Math.max(76, Math.min(720, desiredH + edgeSnap.dy * dirY));
+        }
+
+        // Live reflow grid items when horizontal resize changes column count
+        if (hasX && itemsWrap && !itemsWrap.classList.contains('is-empty') && layoutMode === 'grid') {
           const innerAvail = Math.max(iconSize, desiredW - 32);
           const nextCols = Math.max(1, Math.min(10, Math.floor((innerAvail + 12) / colStep)));
           if (nextCols !== lastCols) {
@@ -354,14 +401,17 @@ export class PanelsController {
         }
 
         // Apply desired minWidth/minHeight, then measure ACTUAL rendered size
-        // (naturally clamped to internal icon/header content so it never shrinks past content)
-        panelEl.style.minWidth = `${desiredW}px`;
-        panelEl.style.minHeight = `${desiredH}px`;
+        if (hasX) panelEl.style.minWidth = `${desiredW}px`;
+        if (hasY) panelEl.style.minHeight = `${desiredH}px`;
         const actualW = panelEl.offsetWidth;
         const actualH = panelEl.offsetHeight;
 
-        const newCenterX = dirX === 1 ? anchorX + actualW / 2 : anchorX - actualW / 2;
-        const newCenterY = dirY === 1 ? anchorY + actualH / 2 : anchorY - actualH / 2;
+        const newCenterX = hasX
+          ? (dirX === 1 ? anchorX + actualW / 2 : anchorX - actualW / 2)
+          : origRect.left + actualW / 2;
+        const newCenterY = hasY
+          ? (dirY === 1 ? anchorY + actualH / 2 : anchorY - actualH / 2)
+          : origRect.top + actualH / 2;
 
         lastWidth = Math.round(actualW);
         lastHeight = Math.round(actualH);
@@ -378,6 +428,7 @@ export class PanelsController {
         window.removeEventListener('pointerup', onUp);
         window.removeEventListener('pointercancel', onCancel);
         window.removeEventListener('blur', onCancel);
+        clearAlignmentGuides();
       };
 
       const onUp = () => {
@@ -419,7 +470,7 @@ export class PanelsController {
 
   attachPanelDrag(handleEl, panelEl, panel, ignoreItems = false) {
     handleEl.addEventListener('pointerdown', (downEvent) => {
-      if (downEvent.button !== 0 || downEvent.target.closest('button, .panel-corner-handle')) return;
+      if (downEvent.button !== 0 || downEvent.target.closest('button, .panel-corner-handle, .panel-edge-handle')) return;
       if (ignoreItems && downEvent.target.closest('.shortcut-item')) return;
       downEvent.preventDefault();
       downEvent.stopPropagation();
