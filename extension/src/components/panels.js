@@ -156,9 +156,11 @@ export class PanelsController {
     this.layerEl.innerHTML = '';
 
     for (const panel of panels) {
+      if (panel.hidden) continue;
       const box = document.createElement('section');
       box.className = 'custom-panel';
       box.dataset.panelId = panel.id;
+      box.addEventListener('dragstart', (e) => e.preventDefault());
       this.applyPanelStyle(box, panel);
 
       // Subtle 4-Corner 2D Resize Handles
@@ -544,6 +546,24 @@ export class PanelsController {
     this.editingPanelId = null;
     this.editingSnapshot = null;
     this.modalBackdrop.classList.add('hidden');
+  }
+
+  async setPanelHidden(panelId, hidden) {
+    await this.updateSettings((draft) => {
+      const target = (draft.panels || []).find((p) => p.id === panelId);
+      if (target) target.hidden = Boolean(hidden);
+    });
+    this.render();
+  }
+
+  async showAllPanels() {
+    await this.updateSettings((draft) => {
+      draft.layout.showPanels = true;
+      for (const p of draft.panels || []) {
+        p.hidden = false;
+      }
+    });
+    this.render();
   }
 
   async deletePanel(panelId, { keepIcons = true } = {}) {

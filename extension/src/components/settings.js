@@ -4,6 +4,44 @@ import { testAiConnection } from '../services/ai.js';
 import { searchDeepSeek } from '../services/websearch.js';
 import { checkForUpdates, getCurrentVersion } from '../services/updater.js';
 
+function makeEl(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+function makeCardTitle(text, rightNode = null) {
+  const title = makeEl('div', 'panel-card-title');
+  title.appendChild(makeEl('span', '', text));
+  if (rightNode) title.appendChild(rightNode);
+  return title;
+}
+
+function makeSliderRowEl(label, min, max, step, value, formatted) {
+  const row = makeEl('div', 'slider-row');
+  row.appendChild(makeEl('span', '', label));
+  const input = document.createElement('input');
+  input.type = 'range';
+  input.min = String(min);
+  input.max = String(max);
+  input.step = String(step);
+  input.value = String(value);
+  const valEl = makeEl('span', 'val', formatted);
+  row.append(input, valEl);
+  return { row, input, valEl };
+}
+
+function makeToggleRowEl(label, checked) {
+  const row = makeEl('label', 'toggle-row');
+  row.appendChild(makeEl('span', '', label));
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.checked = Boolean(checked);
+  row.appendChild(input);
+  return { row, input };
+}
+
 const AI_PRESETS = [
   { name: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', price: 0.6 },
   { name: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', price: 0.28 },
@@ -105,23 +143,19 @@ export class SettingsDrawer {
     const snap = this.wallpaperEngine.getSnapshot();
 
     // Card 1: Wallpaper Engine Local Helper
-    const helperCard = document.createElement('div');
-    helperCard.className = 'panel-card';
-    helperCard.innerHTML = `
-      <div class="panel-card-title">
-        <span>Wallpaper Engine 本地服务</span>
-        <span style="color:${snap.helperOnline ? 'var(--ctp-green)' : 'var(--ctp-yellow)'};font-family:var(--font-mono);font-size:11px;">
-          ${snap.helperOnline ? '● 已连接' : '○ 未连接'}
-        </span>
-      </div>
-      <p class="panel-desc">
-        ${
-          snap.helperOnline
-            ? `已自动扫描 ${snap.helperDirs.length} 个目录，发现 ${snap.helperItems.length} 个壁纸项目。`
-            : '启动本地配套服务后，即可自动读取 Steam Wallpaper Engine 动态壁纸库。'
-        }
-      </p>
-    `;
+    const helperCard = makeEl('div', 'panel-card');
+    const helperBadge = makeEl('span', '', snap.helperOnline ? '● 已连接' : '○ 未连接');
+    helperBadge.style.cssText = `color:${snap.helperOnline ? 'var(--ctp-green)' : 'var(--ctp-yellow)'};font-family:var(--font-mono);font-size:11px;`;
+    helperCard.appendChild(makeCardTitle('Wallpaper Engine 本地服务', helperBadge));
+    helperCard.appendChild(
+      makeEl(
+        'p',
+        'panel-desc',
+        snap.helperOnline
+          ? `已自动扫描 ${snap.helperDirs.length} 个目录，发现 ${snap.helperItems.length} 个壁纸项目。`
+          : '启动本地配套服务即可自动读取 Steam Wallpaper Engine 动态壁纸库，支持 Windows / Linux 一键开机自启。'
+      )
+    );
     const helperRow = document.createElement('div');
     helperRow.className = 'btn-row';
     const reconnectBtn = document.createElement('button');
@@ -130,6 +164,16 @@ export class SettingsDrawer {
     reconnectBtn.textContent = '刷新 / 重连服务';
     reconnectBtn.addEventListener('click', () => this.wallpaperEngine.refreshHelper());
     helperRow.appendChild(reconnectBtn);
+    if (!snap.helperOnline) {
+      const dlHelperBtn = document.createElement('button');
+      dlHelperBtn.type = 'button';
+      dlHelperBtn.className = 'btn-ghost';
+      dlHelperBtn.textContent = '📥 下载本地配套工具';
+      dlHelperBtn.addEventListener('click', () => {
+        window.open('https://github.com/SsiTuT/ss-prism/releases', '_blank', 'noopener,noreferrer');
+      });
+      helperRow.appendChild(dlHelperBtn);
+    }
     helperCard.appendChild(helperRow);
 
     // Card 2: Local Media & Folder Import
@@ -209,11 +253,14 @@ export class SettingsDrawer {
     const playCard = document.createElement('div');
     playCard.className = 'panel-card';
     playCard.innerHTML = `<div class="panel-card-title"><span>播放控制</span></div>`;
-    const volRow = document.createElement('div');
-    volRow.className = 'slider-row';
-    volRow.innerHTML = `<span>视频音量</span><input type="range" min="0" max="1" step="0.05" value="${settings.volume}" /><span class="val">${Math.round(settings.volume * 100)}%</span>`;
-    const volInput = volRow.querySelector('input');
-    const volVal = volRow.querySelector('.val');
+    const { row: volRow, input: volInput, valEl: volVal } = makeSliderRowEl(
+      '视频音量',
+      0,
+      1,
+      0.05,
+      settings.volume,
+      `${Math.round(settings.volume * 100)}%`
+    );
     volInput.addEventListener('input', async () => {
       const v = Number(volInput.value);
       volVal.textContent = `${Math.round(v * 100)}%`;
@@ -261,9 +308,7 @@ export class SettingsDrawer {
       });
     });
 
-    const randomNewTabRow = document.createElement('label');
-    randomNewTabRow.className = 'toggle-row';
-    randomNewTabRow.innerHTML = `<span>每次新建标签页自动随机换一张</span><input type="checkbox" ${settings.randomOnNewTab ? 'checked' : ''} />`;
+    const { row: randomNewTabRow } = makeToggleRowEl('每次新建标签页自动随机换一张', settings.randomOnNewTab);
     randomNewTabRow.querySelector('input').addEventListener('change', async (e) => {
       await this.updateSettings((d) => {
         d.randomOnNewTab = e.target.checked;
@@ -280,9 +325,7 @@ export class SettingsDrawer {
     randomNowBtn.textContent = '🎲 立即随机换一张';
     randomNowBtn.addEventListener('click', () => this.wallpaperEngine.playRandom());
 
-    const webInterRow = document.createElement('label');
-    webInterRow.className = 'toggle-row';
-    webInterRow.innerHTML = `<span>网页壁纸鼠标 / 点击互动</span><input type="checkbox" ${settings.webInteractive ? 'checked' : ''} />`;
+    const { row: webInterRow } = makeToggleRowEl('网页壁纸鼠标 / 点击互动', settings.webInteractive);
     webInterRow.querySelector('input').addEventListener('change', async (e) => {
       await this.updateSettings((d) => {
         d.webInteractive = e.target.checked;
@@ -313,11 +356,14 @@ export class SettingsDrawer {
       this.onAppearanceChanged();
     });
 
-    const posXRow = document.createElement('div');
-    posXRow.className = 'slider-row';
-    posXRow.innerHTML = `<span>水平位置</span><input type="range" min="0" max="100" step="1" value="${app.wallpaperPosX ?? 50}" /><span class="val">${app.wallpaperPosX ?? 50}%</span>`;
-    const posXIn = posXRow.querySelector('input');
-    const posXVal = posXRow.querySelector('.val');
+    const { row: posXRow, input: posXIn, valEl: posXVal } = makeSliderRowEl(
+      '水平位置',
+      0,
+      100,
+      1,
+      app.wallpaperPosX ?? 50,
+      `${app.wallpaperPosX ?? 50}%`
+    );
     posXIn.addEventListener('input', async () => {
       const v = Number(posXIn.value);
       posXVal.textContent = `${v}%`;
@@ -327,11 +373,14 @@ export class SettingsDrawer {
       this.onAppearanceChanged();
     });
 
-    const posYRow = document.createElement('div');
-    posYRow.className = 'slider-row';
-    posYRow.innerHTML = `<span>垂直位置</span><input type="range" min="0" max="100" step="1" value="${app.wallpaperPosY ?? 50}" /><span class="val">${app.wallpaperPosY ?? 50}%</span>`;
-    const posYIn = posYRow.querySelector('input');
-    const posYVal = posYRow.querySelector('.val');
+    const { row: posYRow, input: posYIn, valEl: posYVal } = makeSliderRowEl(
+      '垂直位置',
+      0,
+      100,
+      1,
+      app.wallpaperPosY ?? 50,
+      `${app.wallpaperPosY ?? 50}%`
+    );
     posYIn.addEventListener('input', async () => {
       const v = Number(posYIn.value);
       posYVal.textContent = `${v}%`;
@@ -401,9 +450,8 @@ export class SettingsDrawer {
       return true;
     });
 
-    const gridCard = document.createElement('div');
-    gridCard.className = 'panel-card';
-    gridCard.innerHTML = `<div class="panel-card-title"><span>壁纸库 · 收藏已置顶 (${filtered.length})</span></div>`;
+    const gridCard = makeEl('div', 'panel-card');
+    gridCard.appendChild(makeCardTitle(`壁纸库 · 收藏已置顶 (${filtered.length})`));
 
     const searchField = document.createElement('label');
     searchField.className = 'field';
@@ -562,11 +610,7 @@ export class SettingsDrawer {
     glassCard.innerHTML = `<div class="panel-card-title"><span>毛玻璃与壁纸光影</span></div>`;
 
     const addSlider = (label, key, min, max, step, fmt) => {
-      const row = document.createElement('div');
-      row.className = 'slider-row';
-      row.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${app[key]}" /><span class="val">${fmt(app[key])}</span>`;
-      const input = row.querySelector('input');
-      const valEl = row.querySelector('.val');
+      const { row, input, valEl } = makeSliderRowEl(label, min, max, step, app[key], fmt(app[key]));
       input.addEventListener('input', async () => {
         const val = Number(input.value);
         valEl.textContent = fmt(val);
@@ -588,11 +632,7 @@ export class SettingsDrawer {
     iconCard.className = 'panel-card';
     iconCard.innerHTML = `<div class="panel-card-title"><span>图标尺寸与网格</span></div>`;
     const addIconSlider = (label, key, min, max, step, fmt) => {
-      const row = document.createElement('div');
-      row.className = 'slider-row';
-      row.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${app[key]}" /><span class="val">${fmt(app[key])}</span>`;
-      const input = row.querySelector('input');
-      const valEl = row.querySelector('.val');
+      const { row, input, valEl } = makeSliderRowEl(label, min, max, step, app[key], fmt(app[key]));
       input.addEventListener('input', async () => {
         const val = Number(input.value);
         valEl.textContent = fmt(val);
@@ -613,10 +653,8 @@ export class SettingsDrawer {
     toggleCard.className = 'panel-card';
     toggleCard.innerHTML = `<div class="panel-card-title"><span>桌面元素</span></div>`;
     const addToggle = (label, key) => {
-      const row = document.createElement('label');
-      row.className = 'toggle-row';
-      row.innerHTML = `<span>${label}</span><input type="checkbox" ${app[key] ? 'checked' : ''} />`;
-      row.querySelector('input').addEventListener('change', async (e) => {
+      const { row, input } = makeToggleRowEl(label, app[key]);
+      input.addEventListener('change', async (e) => {
         await this.updateSettings((d) => {
           d.appearance[key] = e.target.checked;
         });
@@ -628,10 +666,8 @@ export class SettingsDrawer {
     const layout = this.getSettings().layout || {};
     const sb = this.getSettings().statusbar || {};
     const addComponentToggle = (label, checked, onChange) => {
-      const row = document.createElement('label');
-      row.className = 'toggle-row';
-      row.innerHTML = `<span>${label}</span><input type="checkbox" ${checked ? 'checked' : ''} />`;
-      row.querySelector('input').addEventListener('change', async (e) => {
+      const { row, input } = makeToggleRowEl(label, checked);
+      input.addEventListener('change', async (e) => {
         await onChange(e.target.checked);
       });
       toggleCard.appendChild(row);
@@ -653,6 +689,12 @@ export class SettingsDrawer {
     addComponentToggle('显示桌面快捷图标', layout.showShortcuts !== false, async (checked) => {
       await this.updateSettings((d) => {
         d.layout.showShortcuts = checked;
+      });
+      this.layoutCtrl.apply();
+    });
+    addComponentToggle('显示桌面自定义 Panel 栏', layout.showPanels !== false, async (checked) => {
+      await this.updateSettings((d) => {
+        d.layout.showPanels = checked;
       });
       this.layoutCtrl.apply();
     });
@@ -706,12 +748,11 @@ export class SettingsDrawer {
     const activeProfileId = settings.activeAiProfileId || '';
 
     // Card 1: Saved AI Profiles (1-click switch)
-    const profilesCard = document.createElement('div');
-    profilesCard.className = 'panel-card';
-    profilesCard.innerHTML = `
-      <div class="panel-card-title"><span>已保存的模型方案 (${profiles.length})</span></div>
-      <p class="panel-desc">保存多套自定义接口、Key 与模型参数；点击方案一键切换，也可在搜索框下拉菜单秒切。</p>
-    `;
+    const profilesCard = makeEl('div', 'panel-card');
+    profilesCard.appendChild(makeCardTitle(`已保存的模型方案 (${profiles.length})`));
+    profilesCard.appendChild(
+      makeEl('p', 'panel-desc', '保存多套自定义接口、Key 与模型参数；点击方案一键切换，也可在搜索框下拉菜单秒切。')
+    );
 
     if (!profiles.length) {
       const empty = document.createElement('p');
@@ -735,14 +776,11 @@ export class SettingsDrawer {
         const info = document.createElement('div');
         info.style.flex = '1';
         info.style.minWidth = '0';
-        info.innerHTML = `
-          <div style="font-size:12.5px;font-weight:600;color:${isActive ? '#fff' : 'var(--ctp-text)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-            ${isActive ? '✦ ' : ''}${prof.name}
-          </div>
-          <div style="font-family:var(--font-mono);font-size:10.5px;color:var(--ctp-subtext0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-            ${prof.model} · ${prof.baseUrl}
-          </div>
-        `;
+        const nameDiv = makeEl('div', '', `${isActive ? '✦ ' : ''}${prof.name}`);
+        nameDiv.style.cssText = `font-size:12.5px;font-weight:600;color:${isActive ? '#fff' : 'var(--ctp-text)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`;
+        const metaDiv = makeEl('div', '', `${prof.model} · ${prof.baseUrl}`);
+        metaDiv.style.cssText = 'font-family:var(--font-mono);font-size:10.5px;color:var(--ctp-subtext0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+        info.append(nameDiv, metaDiv);
         info.addEventListener('click', async () => {
           await this.updateSettings((d) => {
             d.activeAiProfileId = prof.id;
@@ -816,11 +854,13 @@ export class SettingsDrawer {
     const activeProf = profiles.find((p) => p.id === activeProfileId);
     const inputs = {};
     const addInput = (label, key, type = 'text', placeholder = '', initialValue = ai[key] ?? '') => {
-      const field = document.createElement('label');
-      field.className = 'field';
-      field.innerHTML = `<span>${label}</span><input type="${type}" placeholder="${placeholder}" />`;
-      const input = field.querySelector('input');
+      const field = makeEl('label', 'field');
+      field.appendChild(makeEl('span', '', label));
+      const input = document.createElement('input');
+      input.type = type;
+      input.placeholder = placeholder;
       input.value = initialValue;
+      field.appendChild(input);
       inputs[key] = input;
       formCard.appendChild(field);
     };
@@ -1007,12 +1047,15 @@ export class SettingsDrawer {
         });
       });
 
-      const dsCountRow = document.createElement('div');
-      dsCountRow.className = 'slider-row';
       const curCount = Number(ai.deepseekSearchCount || 5);
-      dsCountRow.innerHTML = `<span>每次搜索返回条数</span><input type="range" min="3" max="10" step="1" value="${curCount}" /><span class="val">${curCount} 条</span>`;
-      const dsCountIn = dsCountRow.querySelector('input');
-      const dsCountVal = dsCountRow.querySelector('.val');
+      const { row: dsCountRow, input: dsCountIn, valEl: dsCountVal } = makeSliderRowEl(
+        '每次搜索返回条数',
+        3,
+        10,
+        1,
+        curCount,
+        `${curCount} 条`
+      );
       dsCountIn.addEventListener('input', async () => {
         const v = Number(dsCountIn.value);
         dsCountVal.textContent = `${v} 条`;
@@ -1060,15 +1103,18 @@ export class SettingsDrawer {
     `;
 
     const addColorRow = (label, key) => {
-      const r = document.createElement('div');
-      r.className = 'slider-row';
-      r.innerHTML = `<span>${label}</span><input type="color" value="${aiCardCfg[key]}" />`;
-      r.querySelector('input').addEventListener('input', async (e) => {
+      const r = makeEl('div', 'slider-row');
+      r.appendChild(makeEl('span', '', label));
+      const inp = document.createElement('input');
+      inp.type = 'color';
+      inp.value = aiCardCfg[key];
+      inp.addEventListener('input', async (e) => {
         await this.updateSettings((d) => {
           d.aiCard[key] = e.target.value;
         });
         this.onAppearanceChanged();
       });
+      r.appendChild(inp);
       cardStylePanel.appendChild(r);
     };
     addColorRow('AI 回答文字颜色', 'textColor');
@@ -1076,11 +1122,14 @@ export class SettingsDrawer {
     addColorRow('回答框底色', 'bgColor');
 
     const addCardSlider = (label, key, min, max, step, fmt) => {
-      const r = document.createElement('div');
-      r.className = 'slider-row';
-      r.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${aiCardCfg[key]}" /><span class="val">${fmt(aiCardCfg[key])}</span>`;
-      const inp = r.querySelector('input');
-      const valEl = r.querySelector('.val');
+      const { row: r, input: inp, valEl } = makeSliderRowEl(
+        label,
+        min,
+        max,
+        step,
+        aiCardCfg[key],
+        fmt(aiCardCfg[key])
+      );
       inp.addEventListener('input', async () => {
         const val = Number(inp.value);
         valEl.textContent = fmt(val);
@@ -1107,10 +1156,8 @@ export class SettingsDrawer {
     sbCard.innerHTML = `<div class="panel-card-title"><span>Catppuccin 状态栏分段</span></div>`;
 
     const addToggle = (label, key) => {
-      const row = document.createElement('label');
-      row.className = 'toggle-row';
-      row.innerHTML = `<span>${label}</span><input type="checkbox" ${sb[key] ? 'checked' : ''} />`;
-      row.querySelector('input').addEventListener('change', async (e) => {
+      const { row, input } = makeToggleRowEl(label, sb[key]);
+      input.addEventListener('change', async (e) => {
         await this.updateSettings((d) => {
           d.statusbar[key] = e.target.checked;
         });
@@ -1125,10 +1172,14 @@ export class SettingsDrawer {
     addToggle('显示今日 / 本周时间进度条', 'showProgress');
     addToggle('显示实时天气温度', 'showWeather');
 
-    const cityField = document.createElement('label');
-    cityField.className = 'field';
-    cityField.innerHTML = `<span>天气城市</span><input type="text" placeholder="auto / Beijing / Tokyo" value="${sb.weatherCity || 'auto'}" />`;
-    cityField.querySelector('input').addEventListener('change', async (e) => {
+    const cityField = makeEl('label', 'field');
+    cityField.appendChild(makeEl('span', '', '天气城市'));
+    const cityIn = document.createElement('input');
+    cityIn.type = 'text';
+    cityIn.placeholder = 'auto / Beijing / Tokyo';
+    cityIn.value = sb.weatherCity || 'auto';
+    cityField.appendChild(cityIn);
+    cityIn.addEventListener('change', async (e) => {
       await this.updateSettings((d) => {
         d.statusbar.weatherCity = e.target.value.trim() || 'auto';
       });
@@ -1179,10 +1230,8 @@ export class SettingsDrawer {
     layoutCard.append(presetBtns, dragRow);
 
     const addLayoutToggle = (label, key) => {
-      const row = document.createElement('label');
-      row.className = 'toggle-row';
-      row.innerHTML = `<span>${label}</span><input type="checkbox" ${layout[key] !== false ? 'checked' : ''} />`;
-      row.querySelector('input').addEventListener('change', async (e) => {
+      const { row, input } = makeToggleRowEl(label, layout[key] !== false);
+      input.addEventListener('change', async (e) => {
         await this.updateSettings((d) => {
           d.layout[key] = e.target.checked;
         });
@@ -1192,16 +1241,16 @@ export class SettingsDrawer {
     };
     addLayoutToggle('显示搜索框', 'showSearch');
     addLayoutToggle('显示快捷图标网格', 'showShortcuts');
+    addLayoutToggle('显示桌面自定义 Panel 栏', 'showPanels');
     addLayoutToggle('显示底部 Dock 栏', 'showDock');
 
     // Custom Panels Card
     const panels = this.getSettings().panels || [];
-    const panelsCard = document.createElement('div');
-    panelsCard.className = 'panel-card';
-    panelsCard.innerHTML = `
-      <div class="panel-card-title"><span>自定义 Panel 栏 (${panels.length})</span></div>
-      <p class="panel-desc">创建独立悬浮毛玻璃 Panel 栏，自由定制毛玻璃模糊、透明度与边框，拖动图标靠近即可吸附放入。</p>
-    `;
+    const panelsCard = makeEl('div', 'panel-card');
+    panelsCard.appendChild(makeCardTitle(`自定义 Panel 栏 (${panels.length})`));
+    panelsCard.appendChild(
+      makeEl('p', 'panel-desc', '创建独立悬浮毛玻璃 Panel 栏，自由定制毛玻璃模糊、透明度与边框，拖动图标靠近即可吸附放入。')
+    );
     const newPanelBtn = document.createElement('button');
     newPanelBtn.type = 'button';
     newPanelBtn.className = 'btn-primary';
@@ -1216,7 +1265,16 @@ export class SettingsDrawer {
       const row = document.createElement('div');
       row.className = 'slider-row';
       const label = document.createElement('span');
-      label.textContent = `${p.name} (${(p.items || []).length} 图标)`;
+      label.textContent = `${p.name} (${(p.items || []).length} 图标)${p.hidden ? ' · 已隐藏' : ''}`;
+      const visBtn = document.createElement('button');
+      visBtn.type = 'button';
+      visBtn.className = 'btn-ghost';
+      visBtn.textContent = p.hidden ? '显示' : '隐藏';
+      visBtn.title = p.hidden ? '在桌面重新显示此 Panel' : '隐藏桌面 Panel，仍可在应用启动台访问';
+      visBtn.addEventListener('click', async () => {
+        await this.panelsCtrl.setPanelHidden(p.id, !p.hidden);
+        this.render();
+      });
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
       editBtn.className = 'btn-ghost';
@@ -1244,19 +1302,18 @@ export class SettingsDrawer {
         await this.panelsCtrl.deletePanel(p.id, { keepIcons: false });
         this.render();
       });
-      if (hasItems) row.append(label, editBtn, dissolveBtn, delBtn);
-      else row.append(label, editBtn, delBtn);
+      if (hasItems) row.append(label, visBtn, editBtn, dissolveBtn, delBtn);
+      else row.append(label, visBtn, editBtn, delBtn);
       panelsCard.appendChild(row);
     }
 
     // Snapshots + Backup / Import / Reset
     const snapshots = this.getSettings().snapshots || [];
-    const snapCard = document.createElement('div');
-    snapCard.className = 'panel-card';
-    snapCard.innerHTML = `
-      <div class="panel-card-title"><span>配置快照 (${snapshots.length})</span></div>
-      <p class="panel-desc">将当前布局、图标、Panel、便签、毛玻璃外观保存为命名快照，随时一键切换。</p>
-    `;
+    const snapCard = makeEl('div', 'panel-card');
+    snapCard.appendChild(makeCardTitle(`配置快照 (${snapshots.length})`));
+    snapCard.appendChild(
+      makeEl('p', 'panel-desc', '将当前布局、图标、Panel、便签、毛玻璃外观保存为命名快照，随时一键切换。')
+    );
 
     const snapForm = document.createElement('div');
     snapForm.className = 'bm-toolbar';
@@ -1302,10 +1359,11 @@ export class SettingsDrawer {
 
       const info = document.createElement('div');
       info.style.cssText = 'flex:1;min-width:0;';
-      info.innerHTML = `
-        <div style="font-size:12px;font-weight:600;color:var(--ctp-text);">${sp.name}</div>
-        <div style="font-family:var(--font-mono);font-size:10px;color:var(--ctp-subtext0);">${sp.savedAt || ''}</div>
-      `;
+      const spName = makeEl('div', '', sp.name);
+      spName.style.cssText = 'font-size:12px;font-weight:600;color:var(--ctp-text);';
+      const spTime = makeEl('div', '', sp.savedAt || '');
+      spTime.style.cssText = 'font-family:var(--font-mono);font-size:10px;color:var(--ctp-subtext0);';
+      info.append(spName, spTime);
 
       const applyBtn = document.createElement('button');
       applyBtn.type = 'button';
@@ -1432,12 +1490,11 @@ export class SettingsDrawer {
     backupCard.append(btnRow, backupStatus);
 
     // Desktop Widgets Card
-    const widgetsCard = document.createElement('div');
-    widgetsCard.className = 'panel-card';
-    widgetsCard.innerHTML = `
-      <div class="panel-card-title"><span>桌面毛玻璃小标签 (${(this.getSettings().widgets || []).length})</span></div>
-      <p class="panel-desc">可自由拖放在桌面的轻量毛玻璃小卡片，纯净模式下自动隐藏。</p>
-    `;
+    const widgetsCard = makeEl('div', 'panel-card');
+    widgetsCard.appendChild(makeCardTitle(`桌面毛玻璃小标签 (${(this.getSettings().widgets || []).length})`));
+    widgetsCard.appendChild(
+      makeEl('p', 'panel-desc', '可自由拖放在桌面的轻量毛玻璃小卡片，纯净模式下自动隐藏。')
+    );
     const wgRow = document.createElement('div');
     wgRow.className = 'btn-row';
     const addTodoBtn = document.createElement('button');
@@ -1468,16 +1525,12 @@ export class SettingsDrawer {
     widgetsCard.appendChild(wgRow);
 
     // Version & Auto-Update Checker Card
-    const updateCard = document.createElement('div');
-    updateCard.className = 'panel-card';
+    const updateCard = makeEl('div', 'panel-card');
     const curVer = getCurrentVersion();
-    updateCard.innerHTML = `
-      <div class="panel-card-title">
-        <span>版本与更新检查</span>
-        <span style="font-family:var(--font-mono);font-size:11px;color:var(--ctp-sky);">v${curVer}</span>
-      </div>
-      <p class="panel-desc">自动检测 GitHub Releases 新版本。</p>
-    `;
+    const verSpan = makeEl('span', '', `v${curVer}`);
+    verSpan.style.cssText = 'font-family:var(--font-mono);font-size:11px;color:var(--ctp-sky);';
+    updateCard.appendChild(makeCardTitle('版本与更新检查', verSpan));
+    updateCard.appendChild(makeEl('p', 'panel-desc', '自动检测 GitHub Releases 新版本。'));
     const updateStatus = document.createElement('p');
     updateStatus.className = 'panel-desc';
     updateStatus.style.fontFamily = 'var(--font-mono)';

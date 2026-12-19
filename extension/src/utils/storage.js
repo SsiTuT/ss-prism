@@ -55,6 +55,7 @@ export const DEFAULT_SETTINGS = {
     freeIcons: true,
     showSearch: true,
     showShortcuts: true,
+    showPanels: true,
     showDock: true,
     offsets: {
       statusbar: { x: 0, y: 0 },

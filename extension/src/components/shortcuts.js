@@ -222,6 +222,7 @@ export class ShortcutsController {
 
   createTileContent(item) {
     const img = document.createElement('img');
+    img.draggable = false;
     if (item.fit === 'cover') img.classList.add('fit-cover');
 
     const fallback = document.createElement('span');
@@ -746,6 +747,13 @@ export class ShortcutsController {
     el.dataset.scZone = zone;
     el.dataset.scId = item.id;
     el.draggable = false;
+    // Prevent Firefox native HTML5 link/image drag from hijacking pointermove and firing pointercancel
+    el.addEventListener('dragstart', (e) => e.preventDefault());
+    el.addEventListener('mousedown', (e) => {
+      if (e.button === 0 && !e.target.closest('.shortcut-edit-badge')) {
+        e.preventDefault();
+      }
+    });
     this.attachUnifiedPointerDrag(el, zone, item);
   }
 

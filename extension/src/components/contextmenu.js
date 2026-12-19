@@ -156,6 +156,11 @@ export class ContextMenuController {
         label: '向此 Panel 添加图标',
         onClick: () => this.shortcutsCtrl.openModal(`panel:${panelId}`, null),
       });
+      this.addItem({
+        icon: '🙈',
+        label: '隐藏此 Panel',
+        onClick: () => this.panelsCtrl.setPanelHidden(panelId, true),
+      });
       if (hasItems) {
         this.addItem({
           icon: '📤',
@@ -256,6 +261,19 @@ export class ContextMenuController {
           await this.updateSettings((d) => {
             d.layout.showSearch = true;
           });
+          this.layoutCtrl.apply();
+        },
+      });
+    }
+    const allPanels = this.getSettings().panels || [];
+    const hasHiddenPanels =
+      this.getSettings().layout?.showPanels === false || allPanels.some((p) => p.hidden);
+    if (hasHiddenPanels && this.updateSettings) {
+      this.addItem({
+        icon: '👁',
+        label: '显示已隐藏的 Panel',
+        onClick: async () => {
+          await this.panelsCtrl.showAllPanels();
           this.layoutCtrl.apply();
         },
       });

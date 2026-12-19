@@ -22,7 +22,7 @@ function collectReferenceTargets(group, excludeEls = []) {
   if (group === 'icon') {
     selector = '#desktop-icons-layer > .shortcut-item[data-sc-zone="grid"]';
   } else if (group === 'panel') {
-    selector = '.custom-panel[data-panel-id]';
+    selector = '.custom-panel[data-panel-id], .glass-widget[data-widget-id]';
   } else {
     // 'module': align top-level layout modules with each other & viewport center X
     selector = '#status-bar, #hero-clock, #search-container, #bottom-dock';

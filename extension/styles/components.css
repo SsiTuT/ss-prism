@@ -733,6 +733,9 @@ body.pure-mode #desktop-icons-layer {
   cursor: pointer;
   transform: scale(var(--item-scale, 1));
   transition: opacity 0.15s ease;
+  touch-action: none;
+  -webkit-user-drag: none;
+  user-select: none;
 }
 
 .shortcut-item.dragging,
@@ -779,6 +782,9 @@ body.pure-mode #desktop-icons-layer {
   height: var(--icon-inner-pct);
   border-radius: 8px;
   object-fit: contain;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
 }
 
 .shortcut-tile img.fit-cover {
@@ -863,6 +869,9 @@ body.hide-shortcut-labels .shortcut-label {
   overflow: hidden;
   transition: transform 0.22s var(--ease-spring), background 0.2s ease, border-color 0.2s ease;
   text-decoration: none;
+  touch-action: none;
+  -webkit-user-drag: none;
+  user-select: none;
 }
 
 .dock-item:hover {
@@ -876,6 +885,9 @@ body.hide-shortcut-labels .shortcut-label {
   height: var(--dock-inner-pct);
   border-radius: 9px;
   object-fit: contain;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
 }
 
 .dock-item img.fit-cover {
@@ -1476,7 +1488,7 @@ body.pure-mode #corner-controls:hover {
 /* ================= Layout Edit Mode ================= */
 #layout-banner {
   position: fixed;
-  bottom: 24px;
+  top: 14px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 75;
@@ -1487,11 +1499,17 @@ body.pure-mode #corner-controls:hover {
   border-radius: 999px;
   font-size: 12.5px;
   color: var(--ctp-lavender);
+  white-space: nowrap;
   animation: popIn 0.2s var(--ease-spring);
 }
 
 .layout-draggable {
   transform: translate(var(--drag-x, 0px), var(--drag-y, 0px));
+}
+
+.layout-draggable.dragging-module {
+  transition: none !important;
+  will-change: transform;
 }
 
 body.layout-edit-mode .layout-draggable {
@@ -1517,10 +1535,15 @@ body.layout-edit-mode #bottom-dock #dock-drag-handle {
   pointer-events: auto;
 }
 
-/* Long-press arming & jiggle edit mode */
-.long-press-arming {
+/* Long-press arming feedback — apply to inner tile so fixed-position desktop icons never lose translate() */
+.shortcut-item.long-press-arming .shortcut-tile {
+  transform: scale(0.9) !important;
+  transition: transform 0.25s ease !important;
+}
+
+.dock-item.long-press-arming {
   transform: scale(0.92) !important;
-  transition: transform 0.32s ease !important;
+  transition: transform 0.25s ease !important;
 }
 
 body.layout-edit-mode .shortcut-item .shortcut-tile,
@@ -1550,26 +1573,41 @@ body.layout-edit-mode .dock-item .shortcut-edit-badge {
 }
 
 #dock-drag-handle {
-  display: none;
+  display: flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 36px;
-  border-radius: 8px;
-  color: rgba(205, 214, 244, 0.55);
-  font-size: 13px;
+  width: 22px;
+  height: 40px;
+  border-radius: 10px;
+  color: rgba(205, 214, 244, 0.42);
+  font-size: 14px;
   cursor: grab;
   flex-shrink: 0;
-  transition: background 0.15s ease, color 0.15s ease;
+  opacity: 0.45;
+  touch-action: none;
+  transition: background 0.15s ease, color 0.15s ease, opacity 0.15s ease, width 0.15s ease;
+}
+
+#bottom-dock:hover #dock-drag-handle {
+  opacity: 0.85;
 }
 
 #dock-drag-handle:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.14);
   color: var(--accent);
+  opacity: 1;
+}
+
+#dock-drag-handle:active {
+  cursor: grabbing;
 }
 
 body.layout-edit-mode #dock-drag-handle {
   display: flex;
+  width: 26px;
+  opacity: 1;
+  color: var(--accent);
+  background: rgba(255, 255, 255, 0.1);
 }
 
 @keyframes jiggleTile {
@@ -1608,8 +1646,11 @@ body.pure-mode #custom-panels-layer {
   transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
-.custom-panel.dragging-panel {
+.custom-panel.dragging-panel,
+.glass-widget.dragging-widget {
   z-index: 25;
+  will-change: transform;
+  transition: none !important;
 }
 
 .custom-panel-header {
@@ -1834,6 +1875,7 @@ body.layout-edit-mode .custom-panel {
   z-index: 9999;
   pointer-events: none;
   will-change: transform;
+  transition: none !important;
   filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.52));
 }
 

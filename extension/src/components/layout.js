@@ -62,6 +62,7 @@ export class LayoutController {
       if (!el) continue;
       el.classList.add('layout-draggable');
       el.dataset.layoutKey = mod.key;
+      el.addEventListener('dragstart', (e) => e.preventDefault());
 
       const startModuleDrag = (downEvent) => {
         if (this.activeDragCleanup) this.activeDragCleanup();
@@ -72,6 +73,7 @@ export class LayoutController {
         let lastX = cur.x;
         let lastY = cur.y;
         let finished = false;
+        el.classList.add('dragging-module');
 
         const onMove = (e) => {
           if (finished) return;
@@ -97,6 +99,7 @@ export class LayoutController {
         };
 
         const cleanup = () => {
+          el.classList.remove('dragging-module');
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
           window.removeEventListener('pointercancel', onCancel);
@@ -136,17 +139,24 @@ export class LayoutController {
         startModuleDrag(e);
       });
 
-      // Long-press on empty Dock background immediately unlocks edit mode and starts dragging Dock
+      // Dragging #dock-drag-handle moves Dock immediately; long-press on empty Dock background also unlocks and drags Dock
       if (mod.key === 'dock') {
         el.addEventListener('pointerdown', (e) => {
           if (this.editMode || e.button !== 0 || e.target.closest('.dock-item, #dock-launchpad-btn')) return;
+          if (e.target.closest('#dock-drag-handle')) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.toggleEditMode(true);
+            startModuleDrag(e);
+            return;
+          }
           const sx = e.clientX;
           const sy = e.clientY;
           let timer = setTimeout(() => {
             cleanupHold();
             this.toggleEditMode(true);
             startModuleDrag({ clientX: sx, clientY: sy });
-          }, 360);
+          }, 320);
 
           const onHoldMove = (me) => {
             if (Math.hypot(me.clientX - sx, me.clientY - sy) > 7) cleanupHold();
@@ -189,6 +199,7 @@ export class LayoutController {
 
     document.getElementById('search-container')?.classList.toggle('hidden', layout.showSearch === false);
     document.getElementById('desktop-icons-layer')?.classList.toggle('hidden', layout.showShortcuts === false);
+    document.getElementById('custom-panels-layer')?.classList.toggle('hidden', layout.showPanels === false);
     const dockEl = document.getElementById('bottom-dock');
     dockEl?.classList.toggle('hidden', layout.showDock === false);
   }

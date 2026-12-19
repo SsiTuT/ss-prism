@@ -1,3 +1,5 @@
+import { computeAndRenderAlignment, clearAlignmentGuides } from '../utils/align.js';
+
 export class WidgetsController {
   constructor({ getSettings, updateSettings }) {
     this.getSettings = getSettings;
@@ -56,6 +58,7 @@ export class WidgetsController {
   }
 
   attachWidgetDrag(handleEl, cardEl, widget) {
+    handleEl.addEventListener('dragstart', (e) => e.preventDefault());
     handleEl.addEventListener('pointerdown', (downEvent) => {
       if (downEvent.button !== 0 || downEvent.target.closest('button, input')) return;
       downEvent.preventDefault();
@@ -63,11 +66,13 @@ export class WidgetsController {
 
       const startX = downEvent.clientX;
       const startY = downEvent.clientY;
+      const origRect = cardEl.getBoundingClientRect();
       const origX = Number(widget.x || 0);
       const origY = Number(widget.y || 0);
       let lastX = origX;
       let lastY = origY;
       let finished = false;
+      cardEl.classList.add('dragging-widget');
 
       const onMove = (e) => {
         if (finished) return;
@@ -75,17 +80,30 @@ export class WidgetsController {
           onUp();
           return;
         }
-        lastX = Math.round(origX + (e.clientX - startX));
-        lastY = Math.round(origY + (e.clientY - startY));
+        const rawDx = e.clientX - startX;
+        const rawDy = e.clientY - startY;
+        const candidateRect = {
+          left: origRect.left + rawDx,
+          right: origRect.right + rawDx,
+          top: origRect.top + rawDy,
+          bottom: origRect.bottom + rawDy,
+          width: origRect.width,
+          height: origRect.height,
+        };
+        const snap = computeAndRenderAlignment(candidateRect, 'panel', [cardEl]);
+        lastX = Math.round(origX + rawDx + snap.dx);
+        lastY = Math.round(origY + rawDy + snap.dy);
         cardEl.style.setProperty('--w-x', `${lastX}px`);
         cardEl.style.setProperty('--w-y', `${lastY}px`);
       };
 
       const cleanup = () => {
+        cardEl.classList.remove('dragging-widget');
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
         window.removeEventListener('pointercancel', onCancel);
         window.removeEventListener('blur', onCancel);
+        clearAlignmentGuides();
       };
 
       const onUp = () => {
