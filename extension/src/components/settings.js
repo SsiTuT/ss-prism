@@ -785,6 +785,7 @@ export class SettingsDrawer {
           await this.updateSettings((d) => {
             d.activeAiProfileId = prof.id;
             d.ai = {
+              ...d.ai,
               baseUrl: prof.baseUrl || '',
               apiKey: prof.apiKey || '',
               model: prof.model || '',

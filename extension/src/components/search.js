@@ -1,4 +1,4 @@
-import { streamAiCompletion, renderSimpleMarkdown } from '../services/ai.js';
+import { streamAiCompletion, renderSimpleMarkdownInto } from '../services/ai.js';
 import { buildWebContextForPrompt } from '../services/websearch.js';
 
 export const SEARCH_ENGINES = [
@@ -114,7 +114,11 @@ export class SearchController {
   syncWebButton() {
     const enabled = this.getSettings().ai?.webSearchEnabled !== false;
     this.aiWebBtn.classList.toggle('active', enabled);
-    this.aiWebBtn.innerHTML = `${enabled ? '🌐 联网:开' : '🌐 联网:关'} <span class="beta-tag">BETA</span>`;
+    this.aiWebBtn.textContent = `${enabled ? '🌐 联网:开' : '🌐 联网:关'} `;
+    const tag = document.createElement('span');
+    tag.className = 'beta-tag';
+    tag.textContent = 'BETA';
+    this.aiWebBtn.appendChild(tag);
   }
 
   syncVisualState() {
@@ -137,10 +141,17 @@ export class SearchController {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `engine-option${!this.aiMode && eng.id === currentId ? ' active' : ''}`;
-      btn.innerHTML = `
-        <span class="engine-option-left"><span>${eng.icon}</span><span>${eng.name}</span></span>
-        <span class="engine-tag">${eng.tag}</span>
-      `;
+      const left = document.createElement('span');
+      left.className = 'engine-option-left';
+      const icSpan = document.createElement('span');
+      icSpan.textContent = eng.icon;
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = eng.name;
+      left.append(icSpan, nameSpan);
+      const tagSpan = document.createElement('span');
+      tagSpan.className = 'engine-tag';
+      tagSpan.textContent = eng.tag;
+      btn.append(left, tagSpan);
       btn.addEventListener('click', async () => {
         this.aiMode = false;
         await this.updateSettings((draft) => {
@@ -199,6 +210,7 @@ export class SearchController {
           await this.updateSettings((draft) => {
             draft.activeAiProfileId = prof.id;
             draft.ai = {
+              ...draft.ai,
               baseUrl: prof.baseUrl || '',
               apiKey: prof.apiKey || '',
               model: prof.model || '',
@@ -281,7 +293,7 @@ export class SearchController {
         bubble.textContent = msg.content;
       } else {
         bubble.className = 'ai-turn-assistant';
-        bubble.innerHTML = renderSimpleMarkdown(msg.content);
+        renderSimpleMarkdownInto(bubble, msg.content);
       }
       turn.appendChild(bubble);
       this.aiBody.appendChild(turn);
@@ -292,7 +304,8 @@ export class SearchController {
       turn.className = 'ai-turn';
       const bubble = document.createElement('div');
       bubble.className = 'ai-turn-assistant';
-      bubble.innerHTML = streamingText ? renderSimpleMarkdown(streamingText) : '正在思考并检索...';
+      if (streamingText) renderSimpleMarkdownInto(bubble, streamingText);
+      else bubble.textContent = '正在思考并检索...';
       turn.appendChild(bubble);
       this.aiBody.appendChild(turn);
     }

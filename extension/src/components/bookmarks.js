@@ -2,6 +2,9 @@ function faviconCandidatesFor(urlStr) {
   const list = [];
   try {
     const u = new URL(urlStr);
+    list.push(`${u.origin}/favicon.ico`);
+    list.push(`https://favicon.im/${encodeURIComponent(u.hostname)}`);
+    list.push(`https://www.google.com/s2/favicons?sz=32&domain_url=${encodeURIComponent(u.origin)}`);
     const isChromiumExt =
       typeof chrome !== 'undefined' &&
       Boolean(chrome.runtime?.getURL) &&
@@ -9,9 +12,6 @@ function faviconCandidatesFor(urlStr) {
     if (isChromiumExt) {
       list.push(chrome.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(u.href)}&size=32`));
     }
-    list.push(`${u.origin}/favicon.ico`);
-    list.push(`https://favicon.im/${encodeURIComponent(u.hostname)}`);
-    list.push(`https://www.google.com/s2/favicons?sz=32&domain_url=${encodeURIComponent(u.origin)}`);
   } catch {
     // Ignore
   }
@@ -36,10 +36,16 @@ export class BookmarksController {
   flattenFolders(nodes, prefix = '', out = []) {
     for (const node of nodes || []) {
       if (node.url) continue;
-      const title = node.title || (node.id === '1' ? '收藏夹栏' : node.id === '2' ? '其他收藏夹' : '');
+      const title = node.title || (node.id === '1' || node.id === 'toolbar_____' ? '收藏夹栏' : node.id === '2' || node.id === 'unfiled_____' ? '其他收藏夹' : '');
       const pathLabel = prefix && title ? `${prefix} / ${title}` : title || prefix;
       const directBookmarks = (node.children || []).filter((c) => Boolean(c.url));
-      if (title && (directBookmarks.length > 0 || node.id === '1' || node.id === '2')) {
+      const isRootFolder =
+        node.id === '1' ||
+        node.id === '2' ||
+        node.id === 'toolbar_____' ||
+        node.id === 'menu________' ||
+        node.id === 'unfiled_____';
+      if (title && (directBookmarks.length > 0 || isRootFolder)) {
         out.push({
           id: node.id,
           title: pathLabel || '书签',
@@ -119,8 +125,8 @@ export class BookmarksController {
       const card = document.createElement('div');
       card.className = 'panel-card';
       card.innerHTML = `
-        <div class="panel-card-title"><span>Edge 书签管理</span></div>
-        <p class="panel-desc">未检测到书签访问权限，请在 Edge 扩展管理页重新启用或刷新扩展。</p>
+        <div class="panel-card-title"><span>浏览器书签管理</span></div>
+        <p class="panel-desc">未检测到书签访问权限，请在浏览器扩展管理页重新启用或刷新扩展。</p>
       `;
       container.appendChild(card);
       return;
@@ -146,7 +152,7 @@ export class BookmarksController {
     bar.className = 'bm-toolbar';
     const searchInput = document.createElement('input');
     searchInput.type = 'text';
-    searchInput.placeholder = '搜索 Edge 书签标题或网址...';
+    searchInput.placeholder = '搜索书签标题或网址...';
     searchInput.value = this.searchQuery;
     searchInput.addEventListener('input', () => {
       this.searchQuery = searchInput.value.trim();
@@ -212,14 +218,14 @@ export class BookmarksController {
       const submitBtn = document.createElement('button');
       submitBtn.type = 'button';
       submitBtn.className = 'btn-primary';
-      submitBtn.textContent = '保存到 Edge 书签';
+      submitBtn.textContent = '保存到浏览器书签';
       submitBtn.addEventListener('click', async () => {
         const title = titleIn.value.trim();
         let url = urlIn.value.trim();
         if (!title) return;
         if (url && !/^https?:\/\//i.test(url)) url = `https://${url}`;
         await chrome.bookmarks.create({
-          parentId: folderSel.value || '1',
+          ...(folderSel.value ? { parentId: folderSel.value } : {}),
           title,
           ...(url ? { url } : {}),
         });
@@ -350,7 +356,7 @@ export class BookmarksController {
           delBtn.type = 'button';
           delBtn.className = 'bm-mini-btn danger';
           delBtn.textContent = '✕';
-          delBtn.title = '从 Edge 删除此书签';
+          delBtn.title = '删除此书签';
           delBtn.addEventListener('click', async () => {
             await chrome.bookmarks.remove(bm.id);
             rerender();

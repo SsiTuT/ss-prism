@@ -120,7 +120,7 @@ export class LaunchpadController {
     if (this.cachedBookmarks.length > 0) {
       groups.push({
         id: 'bookmarks',
-        label: `🔖 Edge 书签 (${this.cachedBookmarks.length})`,
+        label: `🔖 浏览器书签 (${this.cachedBookmarks.length})`,
         items: this.cachedBookmarks,
       });
     }
