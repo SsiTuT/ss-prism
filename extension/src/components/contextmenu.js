@@ -185,9 +185,22 @@ export class ContextMenuController {
     }
 
     const hitSearch = e.target.closest('#search-container');
+    const hitClock = e.target.closest('#hero-clock');
     const hitStatusBar = e.target.closest('#status-bar');
     const hitDockBg = e.target.closest('#bottom-dock') && !itemEl;
-    if (hitSearch && this.updateSettings) {
+    if (hitClock && this.updateSettings) {
+      this.addItem({
+        icon: '🙈',
+        label: '隐藏大号时钟',
+        onClick: async () => {
+          await this.updateSettings((d) => {
+            d.appearance.showHeroClock = false;
+          });
+          this.statusBar?.render();
+        },
+      });
+      this.addSep();
+    } else if (hitSearch && this.updateSettings) {
       this.addItem({
         icon: '🙈',
         label: '隐藏搜索框',
