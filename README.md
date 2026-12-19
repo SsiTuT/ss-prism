@@ -66,8 +66,8 @@
 > - 由于夸克 PC 版默认锁定了原生 `chrome_url_overrides.newtab` 接管（会强行打开 `chrome://new-tab-page/`），SsPrism 已内置后台自动重定向兼容机制：按 `Ctrl+T` 或点 `+` 新建标签页时会自动跳转至 SsPrism（跳转瞬间可能略有闪动属正常现象）；同时也可以将右上角扩展栏的 **SsPrism 图标** 固定，点击一键直达。
 
 ### Mozilla Firefox `BETA`
-1. 下载 `ssprism-firefox-v*.zip`（已内置 Firefox Manifest 适配）。
-2. 地址栏打开 `about:debugging#/runtime/this-firefox` → **临时载入附加组件**，选择压缩包或解压后的 `manifest.json`。
+1. **永久安装（推荐）**：前往 Releases 下载已通过 Mozilla 签名的 **`ssprism-firefox-v*-signed.xpi`**，直接拖进 Firefox 浏览器窗口即可永久安装（重启不失效）。
+2. **开发者临时调试**：也可下载 `ssprism-firefox-v*.zip`，在 `about:debugging#/runtime/this-firefox` → **临时载入附加组件** 中选择加载。
 
 ### 使用动态壁纸（两种方式自由选择）
 
