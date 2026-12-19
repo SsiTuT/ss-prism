@@ -1,6 +1,40 @@
 const WEATHER_CACHE_KEY = 'prism_weather_cache_v1';
 
-function createSegment({ colorClass, icon, text, extraHtml = '', title = '', onClick }) {
+function createBarNode(pct) {
+  const track = document.createElement('span');
+  track.className = 'sb-bar-track';
+  const fill = document.createElement('span');
+  fill.className = 'sb-bar-fill';
+  fill.style.width = `${pct}%`;
+  track.appendChild(fill);
+  return track;
+}
+
+function createDotNode() {
+  const dot = document.createElement('span');
+  dot.className = 'sb-dot';
+  return dot;
+}
+
+function createBookmarkIconNode() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '12.5');
+  svg.setAttribute('height', '12.5');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', 'M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z');
+  svg.appendChild(path);
+  return svg;
+}
+
+function createSegment({ colorClass, icon, text, extraNode = null, title = '', onClick }) {
   const btn = document.createElement('span');
   btn.className = `sb-seg ${colorClass}`;
   if (title) btn.title = title;
@@ -11,11 +45,11 @@ function createSegment({ colorClass, icon, text, extraHtml = '', title = '', onC
     ic.textContent = icon;
     btn.appendChild(ic);
   }
-  if (extraHtml) {
+  if (extraNode) {
     const wrap = document.createElement('span');
     wrap.style.display = 'inline-flex';
     wrap.style.alignItems = 'center';
-    wrap.innerHTML = extraHtml;
+    wrap.appendChild(extraNode);
     btn.appendChild(wrap);
   }
   if (text) {
@@ -57,7 +91,49 @@ export class StatusBar {
     this.render();
     this.fetchWeatherIfNeeded();
     this.timer = setInterval(() => this.render(), 1000 * 15);
+    this.weatherTimer = setInterval(() => this.fetchWeatherIfNeeded(), 30 * 60 * 1000);
     this.wallpaperEngine.onChange(() => this.render());
+  }
+
+  async fetchOpenMeteoFallback(cityRaw) {
+    try {
+      let lat = null;
+      let lon = null;
+      if (cityRaw && cityRaw !== 'auto') {
+        const geoRes = await fetch(
+          `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityRaw)}&count=1&language=zh`,
+          { signal: AbortSignal.timeout(6000) }
+        );
+        if (!geoRes.ok) return '';
+        const geo = await geoRes.json();
+        const hit = geo?.results?.[0];
+        if (!hit) return '';
+        lat = hit.latitude;
+        lon = hit.longitude;
+      } else {
+        const ipRes = await fetch('https://ipwho.is/?fields=latitude,longitude,success', {
+          signal: AbortSignal.timeout(6000),
+        });
+        if (!ipRes.ok) return '';
+        const ip = await ipRes.json();
+        if (ip?.success === false || typeof ip?.latitude !== 'number') return '';
+        lat = ip.latitude;
+        lon = ip.longitude;
+      }
+      const wRes = await fetch(
+        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m`,
+        { signal: AbortSignal.timeout(6000) }
+      );
+      if (!wRes.ok) return '';
+      const w = await wRes.json();
+      const t = w?.current?.temperature_2m;
+      if (typeof t === 'number' && Number.isFinite(t)) {
+        return `${Math.round(t)}°C`;
+      }
+    } catch {
+      // Ignore fallback error
+    }
+    return '';
   }
 
   async fetchWeatherIfNeeded() {
@@ -66,7 +142,7 @@ export class StatusBar {
 
     try {
       const cached = JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY) || 'null');
-      if (cached && Date.now() - cached.ts < 30 * 60 * 1000) {
+      if (cached && cached.text && Date.now() - cached.ts < 30 * 60 * 1000) {
         this.weatherText = cached.text;
         this.render();
         return;
@@ -75,20 +151,29 @@ export class StatusBar {
       // Ignore
     }
 
+    const cityRaw = (settings.statusbar.weatherCity || 'auto').trim();
+    let result = '';
     try {
-      const city = settings.statusbar.weatherCity && settings.statusbar.weatherCity !== 'auto'
-        ? encodeURIComponent(settings.statusbar.weatherCity)
-        : '';
-      const res = await fetch(`https://wttr.in/${city}?format=%t`, { signal: AbortSignal.timeout(3500) });
-      if (!res.ok) return;
-      const temp = (await res.text()).trim();
-      if (temp && temp.length <= 12 && !temp.includes('<')) {
-        this.weatherText = temp.replace(/^\+/, '');
-        localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify({ ts: Date.now(), text: this.weatherText }));
-        this.render();
+      const city = cityRaw && cityRaw !== 'auto' ? encodeURIComponent(cityRaw) : '';
+      const res = await fetch(`https://wttr.in/${city}?format=%t`, { signal: AbortSignal.timeout(8000) });
+      if (res.ok) {
+        const temp = (await res.text()).trim();
+        if (temp && temp.length <= 12 && !temp.includes('<')) {
+          result = temp.replace(/^\+/, '');
+        }
       }
     } catch {
-      // Offline or blocked — omit quietly
+      // Try Open-Meteo fallback below
+    }
+
+    if (!result) {
+      result = await this.fetchOpenMeteoFallback(cityRaw);
+    }
+
+    if (result) {
+      this.weatherText = result;
+      localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify({ ts: Date.now(), text: this.weatherText }));
+      this.render();
     }
   }
 
@@ -204,7 +289,7 @@ export class StatusBar {
       r1.push(
         createSegment({
           colorClass: snap.helperOnline ? 'sb-sky' : 'sb-yellow',
-          extraHtml: `<span class="sb-dot"></span>`,
+          extraNode: createDotNode(),
           text: `${modeText} · ${titleShort}`,
           title: '点击打开壁纸库与本地服务设置',
           onClick: () => this.onOpenTab('wallpapers'),
@@ -213,7 +298,7 @@ export class StatusBar {
       r1.push(
         createSegment({
           colorClass: 'sb-teal sb-bm-seg',
-          extraHtml: `<svg viewBox="0 0 24 24" width="12.5" height="12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>`,
+          extraNode: createBookmarkIconNode(),
           text: '书签',
           title: '打开书签管理 (Ctrl+B)',
           onClick: () => this.onOpenTab('bookmarks'),
@@ -243,7 +328,7 @@ export class StatusBar {
         createSegment({
           colorClass: 'sb-peach',
           icon: '🕒',
-          extraHtml: `<span class="sb-bar-track"><span class="sb-bar-fill" style="width:${dayPct}%"></span></span>`,
+          extraNode: createBarNode(dayPct),
           text: `${dayPct}% · ${hh}:${mm}`,
           title: `今日已过 ${dayPct}%`,
           onClick: () => this.onOpenTab('shortcuts'),
@@ -254,7 +339,7 @@ export class StatusBar {
         createSegment({
           colorClass: 'sb-peach',
           icon: '📆',
-          extraHtml: `<span class="sb-bar-track"><span class="sb-bar-fill" style="width:${weekPct}%"></span></span>`,
+          extraNode: createBarNode(weekPct),
           text: `${weekPct}% · ${weekday} ${monthDay}`,
           title: `本周进度 ${weekPct}%`,
           onClick: () => this.onOpenTab('shortcuts'),
@@ -264,9 +349,24 @@ export class StatusBar {
       r2.push(
         createSegment({
           colorClass: 'sb-green',
-          text: sb.showWeather && this.weatherText ? `↓${remainPct}% · ${this.weatherText}` : `↓${remainPct}%`,
+          text: `↓${remainPct}%`,
           title: '今日剩余比例 · 点击进入纯净模式',
           onClick: () => this.onTogglePure(),
+        })
+      );
+    }
+
+    if (sb.showWeather && this.weatherText) {
+      r2.push(
+        createSegment({
+          colorClass: 'sb-sky',
+          icon: '🌤',
+          text: this.weatherText,
+          title: `实时温度（${sb.weatherCity || 'auto'}）· 点击刷新天气`,
+          onClick: () => {
+            localStorage.removeItem(WEATHER_CACHE_KEY);
+            this.fetchWeatherIfNeeded();
+          },
         })
       );
     }
