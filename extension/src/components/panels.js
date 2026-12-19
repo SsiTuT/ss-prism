@@ -286,23 +286,41 @@ export class PanelsController {
   }
 
   attachCornerResize(handleEl, panelEl, panel, corner) {
+    handleEl.addEventListener('dragstart', (e) => e.preventDefault());
     handleEl.addEventListener('pointerdown', (downEvent) => {
       if (downEvent.button !== 0) return;
       downEvent.preventDefault();
       downEvent.stopPropagation();
-      const rect = panelEl.getBoundingClientRect();
+
+      const origRect = panelEl.getBoundingClientRect();
       const startX = downEvent.clientX;
       const startY = downEvent.clientY;
-      const origWidth = rect.width;
-      const origHeight = rect.height;
-      const origX = Number(panel.x || 0);
-      const origY = Number(panel.y || 0);
-      let lastWidth = origWidth;
-      let lastHeight = origHeight;
-      let lastCols = panel.columns || 3;
-      let lastX = origX;
-      let lastY = origY;
+      const origWidth = origRect.width;
+      const origHeight = origRect.height;
+      const dirX = corner.includes('w') ? -1 : 1;
+      const dirY = corner.includes('n') ? -1 : 1;
+
+      // Pin the exact opposite corner in viewport coordinates so it NEVER drifts
+      const anchorX = dirX === 1 ? origRect.left : origRect.right;
+      const anchorY = dirY === 1 ? origRect.top : origRect.bottom;
+
+      const origCols = Math.max(1, Number(panel.columns || 3));
+      const layoutMode = panel.layout || 'grid';
+      const itemsWrap = panelEl.querySelector('.custom-panel-items');
+      const itemEls = itemsWrap ? Array.from(itemsWrap.querySelectorAll(':scope > .shortcut-item[data-sc-id]')) : [];
+      const iconSize = Number(this.getSettings().appearance.iconSize || 52);
+      const maxScale = (panel.items || []).reduce((m, it) => Math.max(m, Number(it.scale || 1)), 1);
+      const colStep = iconSize * maxScale + 12;
+
+      let lastWidth = Math.round(origWidth);
+      let lastHeight = Math.round(origHeight);
+      let lastCols = origCols;
+      let lastX = Number(panel.x || 0);
+      let lastY = Number(panel.y || 0);
+      let reflowed = false;
       let finished = false;
+
+      panelEl.classList.add('dragging-panel');
 
       const onMove = (e) => {
         if (finished) return;
@@ -312,31 +330,50 @@ export class PanelsController {
         }
         const dx = e.clientX - startX;
         const dy = e.clientY - startY;
-        const dirX = corner.includes('w') ? -1 : 1;
-        const dirY = corner.includes('n') ? -1 : 1;
 
-        lastWidth = Math.max(132, Math.min(760, Math.round(origWidth + dx * dirX)));
-        lastHeight = Math.max(88, Math.min(680, Math.round(origHeight + dy * dirY)));
-        const iconSize = Number(this.getSettings().appearance.iconSize || 52);
-        lastCols = Math.max(1, Math.min(10, Math.floor((lastWidth - 22) / (iconSize + 10))));
+        const desiredW = Math.max(96, Math.min(820, Math.round(origWidth + dx * dirX)));
+        const desiredH = Math.max(76, Math.min(720, Math.round(origHeight + dy * dirY)));
 
-        const widthDelta = lastWidth - origWidth;
-        const heightDelta = lastHeight - origHeight;
-        lastX = Math.round(origX + (dirX * widthDelta) / 2);
-        lastY = Math.round(origY + (dirY * heightDelta) / 2);
+        // Live reflow grid items when column count changes during resize
+        if (itemsWrap && !itemsWrap.classList.contains('is-empty') && layoutMode === 'grid') {
+          const innerAvail = Math.max(iconSize, desiredW - 32);
+          const nextCols = Math.max(1, Math.min(10, Math.floor((innerAvail + 12) / colStep)));
+          if (nextCols !== lastCols) {
+            lastCols = nextCols;
+            reflowed = true;
+            itemsWrap.style.gridTemplateColumns = `repeat(${lastCols}, minmax(var(--icon-size), max-content))`;
+            itemEls.forEach((itemEl, idx) => {
+              const col = idx % lastCols;
+              const row = Math.floor(idx / lastCols);
+              itemEl.style.gridColumn = String(col + 1);
+              itemEl.style.gridRow = String(row + 1);
+              itemEl.dataset.gridCol = String(col);
+              itemEl.dataset.gridRow = String(row);
+            });
+          }
+        }
 
-        panelEl.style.minWidth = `${lastWidth}px`;
-        panelEl.style.minHeight = `${lastHeight}px`;
+        // Apply desired minWidth/minHeight, then measure ACTUAL rendered size
+        // (naturally clamped to internal icon/header content so it never shrinks past content)
+        panelEl.style.minWidth = `${desiredW}px`;
+        panelEl.style.minHeight = `${desiredH}px`;
+        const actualW = panelEl.offsetWidth;
+        const actualH = panelEl.offsetHeight;
+
+        const newCenterX = dirX === 1 ? anchorX + actualW / 2 : anchorX - actualW / 2;
+        const newCenterY = dirY === 1 ? anchorY + actualH / 2 : anchorY - actualH / 2;
+
+        lastWidth = Math.round(actualW);
+        lastHeight = Math.round(actualH);
+        lastX = Math.round(newCenterX - window.innerWidth / 2);
+        lastY = Math.round(newCenterY - window.innerHeight / 2);
+
         panelEl.style.setProperty('--panel-x', `${lastX}px`);
         panelEl.style.setProperty('--panel-y', `${lastY}px`);
-
-        const itemsWrap = panelEl.querySelector('.custom-panel-items');
-        if (itemsWrap && !itemsWrap.classList.contains('is-empty') && (panel.layout || 'grid') === 'grid') {
-          itemsWrap.style.gridTemplateColumns = `repeat(${lastCols}, var(--icon-size))`;
-        }
       };
 
       const cleanup = () => {
+        panelEl.classList.remove('dragging-panel');
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
         window.removeEventListener('pointercancel', onCancel);
@@ -347,6 +384,8 @@ export class PanelsController {
         if (finished) return;
         finished = true;
         cleanup();
+        panelEl.style.minWidth = `${lastWidth}px`;
+        panelEl.style.minHeight = `${lastHeight}px`;
         this.updateSettings((draft) => {
           const target = (draft.panels || []).find((p) => p.id === panel.id);
           if (target) {
@@ -355,6 +394,12 @@ export class PanelsController {
             target.columns = lastCols;
             target.x = lastX;
             target.y = lastY;
+            if (reflowed && layoutMode === 'grid' && Array.isArray(target.items)) {
+              target.items.forEach((it, idx) => {
+                it.gridCol = idx % lastCols;
+                it.gridRow = Math.floor(idx / lastCols);
+              });
+            }
           }
         });
       };
