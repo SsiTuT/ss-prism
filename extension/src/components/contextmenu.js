@@ -266,7 +266,32 @@ export class ContextMenuController {
       kbd: 'Ctrl+B',
       onClick: () => this.onOpenDrawer('bookmarks'),
     });
-    if (this.getSettings().layout?.showSearch === false && this.updateSettings) {
+    const s = this.getSettings();
+    if (s.statusbar?.enabled === false && this.updateSettings) {
+      this.addItem({
+        icon: '👁',
+        label: '显示顶部状态栏',
+        onClick: async () => {
+          await this.updateSettings((d) => {
+            d.statusbar.enabled = true;
+          });
+          this.statusBar?.render();
+        },
+      });
+    }
+    if (!s.appearance?.showHeroClock && this.updateSettings) {
+      this.addItem({
+        icon: '👁',
+        label: '显示大号时钟',
+        onClick: async () => {
+          await this.updateSettings((d) => {
+            d.appearance.showHeroClock = true;
+          });
+          this.statusBar?.render();
+        },
+      });
+    }
+    if (s.layout?.showSearch === false && this.updateSettings) {
       this.addItem({
         icon: '👁',
         label: '显示搜索框',
@@ -278,9 +303,21 @@ export class ContextMenuController {
         },
       });
     }
-    const allPanels = this.getSettings().panels || [];
+    if (s.layout?.showDock === false && this.updateSettings) {
+      this.addItem({
+        icon: '👁',
+        label: '显示底部 Dock 栏',
+        onClick: async () => {
+          await this.updateSettings((d) => {
+            d.layout.showDock = true;
+          });
+          this.layoutCtrl.apply();
+        },
+      });
+    }
+    const allPanels = s.panels || [];
     const hasHiddenPanels =
-      this.getSettings().layout?.showPanels === false || allPanels.some((p) => p.hidden);
+      s.layout?.showPanels === false || allPanels.some((p) => p.hidden);
     if (hasHiddenPanels && this.updateSettings) {
       this.addItem({
         icon: '👁',
