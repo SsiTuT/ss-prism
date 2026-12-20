@@ -112,8 +112,51 @@ export class ContextMenuController {
     this.menuEl.appendChild(row);
   }
 
+  openInNewWindow(url) {
+    if (!url) return;
+    if (typeof chrome !== 'undefined' && chrome.windows?.create) {
+      chrome.windows.create({ url }).catch(() => {
+        window.open(url, '_blank', 'noopener,noreferrer,width=1280,height=840');
+      });
+    } else {
+      window.open(url, '_blank', 'noopener,noreferrer,width=1280,height=840');
+    }
+  }
+
+  openInBackgroundTab(url) {
+    if (!url) return;
+    if (typeof chrome !== 'undefined' && chrome.tabs?.create) {
+      chrome.tabs.create({ url, active: false }).catch(() => {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      });
+    } else {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  }
+
   openForEvent(e) {
     this.menuEl.innerHTML = '';
+
+    const lpItemEl = e.target.closest('.lp-app-item');
+    if (lpItemEl?.href) {
+      this.addItem({
+        icon: '🗔',
+        label: '新窗口打开',
+        onClick: () => this.openInNewWindow(lpItemEl.href),
+      });
+      this.addItem({
+        icon: '↗',
+        label: '后台新标签页打开',
+        onClick: () => this.openInBackgroundTab(lpItemEl.href),
+      });
+      this.menuEl.classList.remove('hidden');
+      const rect = this.menuEl.getBoundingClientRect();
+      const left = Math.min(e.clientX, window.innerWidth - rect.width - 10);
+      const top = Math.min(e.clientY, window.innerHeight - rect.height - 10);
+      this.menuEl.style.left = `${Math.max(8, left)}px`;
+      this.menuEl.style.top = `${Math.max(8, top)}px`;
+      return;
+    }
 
     const itemEl = e.target.closest('[data-sc-id]');
     if (itemEl) {
@@ -121,6 +164,16 @@ export class ContextMenuController {
       const id = itemEl.dataset.scId;
       const scItem = this.shortcutsCtrl.findItem(zone, id);
       if (scItem) {
+        this.addItem({
+          icon: '🗔',
+          label: '新窗口打开',
+          onClick: () => this.openInNewWindow(scItem.url),
+        });
+        this.addItem({
+          icon: '↗',
+          label: '后台新标签页打开',
+          onClick: () => this.openInBackgroundTab(scItem.url),
+        });
         this.addItem({
           icon: '✎',
           label: `编辑「${scItem.name}」`,

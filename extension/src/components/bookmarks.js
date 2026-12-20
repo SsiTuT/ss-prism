@@ -310,7 +310,18 @@ export class BookmarksController {
           const a = document.createElement('a');
           a.className = 'bm-link';
           a.href = bm.url;
-          a.title = bm.url;
+          a.title = `${bm.url}\n左键后台新标签页打开`;
+          a.addEventListener('click', (e) => {
+            if (e.button !== 0 || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            if (typeof chrome !== 'undefined' && chrome.tabs?.create) {
+              chrome.tabs.create({ url: bm.url, active: false }).catch(() => {
+                window.open(bm.url, '_blank', 'noopener,noreferrer');
+              });
+            } else {
+              window.open(bm.url, '_blank', 'noopener,noreferrer');
+            }
+          });
           const img = document.createElement('img');
           const favList = faviconCandidatesFor(bm.url);
           let favIdx = 0;
