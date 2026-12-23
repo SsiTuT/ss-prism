@@ -24,10 +24,21 @@ function readCachedPoster() {
   }
 }
 
-function writeCachedPoster(id, src) {
+function writeCachedPoster(id, src, settings = null) {
   if (!id || !src) return;
   try {
-    localStorage.setItem(POSTER_CACHE_KEY, JSON.stringify({ id, src }));
+    const app = settings?.appearance || {};
+    localStorage.setItem(
+      POSTER_CACHE_KEY,
+      JSON.stringify({
+        id,
+        src,
+        fit: app.wallpaperFit || 'cover',
+        posX: app.wallpaperPosX ?? 50,
+        posY: app.wallpaperPosY ?? 50,
+        randomOnNewTab: Boolean(settings?.randomOnNewTab && settings?.randomMode && settings.randomMode !== 'off'),
+      })
+    );
   } catch {
     // Ignore localStorage quota errors
   }
@@ -203,21 +214,21 @@ export class WallpaperEngine {
     } else if (targetId.startsWith('local:')) {
       // Fast-path: load local IndexedDB media immediately without waiting for local-helper's 1.6s timeout
       await this.refreshLocalItems();
-      initialItem = this.state.localItems.find((x) => x.id === targetId && x.playable) || null;
+      initialItem = this.state.localItems.find((x) => x.id === targetId && (x.playable || x.previewUrl)) || null;
       Promise.all([
         this.refreshFolderItems(false),
         this.refreshHelper(),
       ]).then(() => this.emit());
     } else if (targetId.startsWith('folder:')) {
       await this.refreshFolderItems(false);
-      initialItem = this.state.folderItems.find((x) => x.id === targetId && x.playable) || null;
+      initialItem = this.state.folderItems.find((x) => x.id === targetId && (x.playable || x.previewUrl)) || null;
       Promise.all([
         this.refreshLocalItems(),
         this.refreshHelper(),
       ]).then(() => this.emit());
     } else if (targetId.startsWith('helper:')) {
       await this.refreshHelper();
-      initialItem = this.state.helperItems.find((x) => x.id === targetId && x.playable) || null;
+      initialItem = this.state.helperItems.find((x) => x.id === targetId && (x.playable || x.previewUrl)) || null;
       Promise.all([
         this.refreshLocalItems(),
         this.refreshFolderItems(false),
@@ -228,7 +239,7 @@ export class WallpaperEngine {
         this.refreshFolderItems(false),
         this.refreshHelper(),
       ]);
-      initialItem = this.getAllPlayableItems().find((x) => x.id === targetId && x.playable) || null;
+      initialItem = this.getAllPlayableItems().find((x) => x.id === targetId && (x.playable || x.previewUrl)) || null;
     }
 
     const chosen = initialItem || this.getAllPlayableItems()[0];
@@ -640,6 +651,10 @@ export class WallpaperEngine {
 
     if (item.type === 'video') {
       const video = document.createElement('video');
+      const cached = readCachedPoster();
+      if (cached && cached.id === item.id && cached.src) {
+        video.poster = cached.src;
+      }
       video.src = mediaUrl;
       video.autoplay = true;
       video.loop = true;
@@ -654,12 +669,12 @@ export class WallpaperEngine {
         () => {
           clearTimeout(fallbackSwapTimer);
           this.auroraCanvas.style.display = 'none';
-          commitSlotSwap();
+          requestAnimationFrame(() => commitSlotSwap());
           setTimeout(() => {
             if (useDynamicAccent) extractAccentFromElement(video);
             const poster = captureElementPoster(video);
-            if (poster) writeCachedPoster(item.id, poster);
-            else if (item.previewUrl) writeCachedPoster(item.id, item.previewUrl);
+            if (poster) writeCachedPoster(item.id, poster, this.getSettings());
+            else if (item.previewUrl) writeCachedPoster(item.id, item.previewUrl, this.getSettings());
           }, 150);
         },
         { once: true }
@@ -677,7 +692,7 @@ export class WallpaperEngine {
       nextSlot.classList.add('is-web');
       nextSlot.appendChild(iframe);
       this.auroraCanvas.style.display = 'none';
-      if (item.previewUrl) writeCachedPoster(item.id, item.previewUrl);
+      if (item.previewUrl) writeCachedPoster(item.id, item.previewUrl, this.getSettings());
       commitSlotSwap();
     } else {
       const img = document.createElement('img');
@@ -689,11 +704,11 @@ export class WallpaperEngine {
         () => {
           clearTimeout(fallbackSwapTimer);
           this.auroraCanvas.style.display = 'none';
-          commitSlotSwap();
+          requestAnimationFrame(() => commitSlotSwap());
           if (useDynamicAccent) extractAccentFromElement(img);
           const poster = captureElementPoster(img);
-          if (poster) writeCachedPoster(item.id, poster);
-          else if (/^https?:\/\//i.test(mediaUrl)) writeCachedPoster(item.id, mediaUrl);
+          if (poster) writeCachedPoster(item.id, poster, this.getSettings());
+          else if (/^https?:\/\//i.test(mediaUrl)) writeCachedPoster(item.id, mediaUrl, this.getSettings());
         },
         { once: true }
       );
