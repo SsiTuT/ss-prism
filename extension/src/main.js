@@ -1,7 +1,7 @@
 import { loadSettings, saveSettings } from './utils/storage.js';
 import { playIntroAnimation } from './utils/intro.js';
 import { checkForUpdates } from './services/updater.js';
-import { WallpaperEngine, prepaintCachedWallpaper } from './services/wallpaper.js';
+import { WallpaperEngine } from './services/wallpaper.js';
 import { StatusBar } from './components/statusbar.js';
 import { SearchController } from './components/search.js';
 import { ShortcutsController } from './components/shortcuts.js';
@@ -85,7 +85,6 @@ function togglePureMode(force) {
 }
 
 async function bootstrap() {
-  prepaintCachedWallpaper();
   settings = await loadSettings();
   applyAppearance();
 
@@ -209,6 +208,8 @@ async function bootstrap() {
   layoutCtrl.init();
   drawer.init();
   ctxMenu.init();
+  // Reveal foreground UI only after all bars, offsets, and visibility states are fully laid out
+  document.body.classList.remove('app-booting');
   playIntroAnimation(settings.appearance.introStyle || 'stagger');
   await wallpaperEngine.init();
 

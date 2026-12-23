@@ -1,4 +1,17 @@
 /* ================= Wallpaper Stage ================= */
+html.has-prepaint body,
+html.has-prepaint #wallpaper-stage {
+  background: transparent;
+}
+
+body.app-booting #app-shell,
+body.app-booting #desktop-icons-layer,
+body.app-booting #custom-panels-layer,
+body.app-booting #widgets-layer,
+body.app-booting #corner-controls {
+  visibility: hidden;
+}
+
 #wallpaper-stage {
   position: fixed;
   inset: 0;

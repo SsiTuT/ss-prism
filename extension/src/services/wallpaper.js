@@ -12,6 +12,44 @@ const VIDEO_EXTS = new Set(['mp4', 'webm', 'mov', 'm4v', 'ogv']);
 const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif']);
 const FOLDER_KEY = 'we-dir';
 const POSTER_CACHE_KEY = 'prism_last_wp_poster_v1';
+const META_CACHE_KEY = 'prism_last_wp_meta_v1';
+
+function readCachedMeta() {
+  try {
+    const raw = localStorage.getItem(META_CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedMeta(item) {
+  if (!item || item.type === 'aurora') return;
+  try {
+    localStorage.setItem(
+      META_CACHE_KEY,
+      JSON.stringify({
+        id: item.id,
+        title: item.title || '',
+        type: item.type,
+        playable: Boolean(item.playable),
+        source: item.source,
+        mediaUrl: item.mediaUrl || null,
+        previewUrl: item.previewUrl || null,
+      })
+    );
+  } catch {
+    // Ignore
+  }
+}
+
+function clearCachedMeta() {
+  try {
+    localStorage.removeItem(META_CACHE_KEY);
+  } catch {
+    // Ignore
+  }
+}
 
 function readCachedPoster() {
   try {
@@ -70,19 +108,13 @@ function captureElementPoster(el, maxWidth = 960, quality = 0.72) {
   }
 }
 
-export function prepaintCachedWallpaper() {
-  const auroraCanvas = document.getElementById('aurora-fallback');
-  const slotA = document.getElementById('stage-slot-a');
-  const cached = readCachedPoster();
-  if (!cached || !slotA) return;
-  if (auroraCanvas) auroraCanvas.style.display = 'none';
-  slotA.classList.add('instant', 'is-image', 'active');
-  slotA.style.backgroundImage = `url("${cached.src}")`;
-  const img = document.createElement('img');
-  img.src = cached.src;
-  img.alt = '';
-  slotA.textContent = '';
-  slotA.appendChild(img);
+function clearRootPrepaint() {
+  const root = document.documentElement;
+  root.classList.remove('has-prepaint');
+  root.style.backgroundImage = '';
+  root.style.backgroundPosition = '';
+  root.style.backgroundSize = '';
+  root.style.backgroundRepeat = '';
 }
 
 function getExt(name) {
@@ -99,6 +131,8 @@ export class WallpaperEngine {
     this.auroraCanvas = document.getElementById('aurora-fallback');
     this.activeSlot = 'a';
     this.activeVideo = null;
+    this.suspendedVideoSrc = null;
+    this.suspendedVideoTime = 0;
     this.isPaused = false;
     this.auroraRaf = null;
     this.rotateTimer = null;
@@ -227,12 +261,25 @@ export class WallpaperEngine {
         this.refreshHelper(),
       ]).then(() => this.emit());
     } else if (targetId.startsWith('helper:')) {
-      await this.refreshHelper();
-      initialItem = this.state.helperItems.find((x) => x.id === targetId && (x.playable || x.previewUrl)) || null;
-      Promise.all([
-        this.refreshLocalItems(),
-        this.refreshFolderItems(false),
-      ]).then(() => this.emit());
+      // Fast-path: if we have cached metadata for this Helper wallpaper, start playing immediately
+      // while refreshing the full Helper library in the background (avoids waiting on /api/wallpapers)
+      const cachedMeta = readCachedMeta();
+      if (cachedMeta && cachedMeta.id === targetId && (cachedMeta.mediaUrl || cachedMeta.previewUrl)) {
+        initialItem = cachedMeta;
+        this.state.currentItem = cachedMeta;
+        Promise.all([
+          this.refreshHelper(),
+          this.refreshLocalItems(),
+          this.refreshFolderItems(false),
+        ]).then(() => this.emit());
+      } else {
+        await this.refreshHelper();
+        initialItem = this.state.helperItems.find((x) => x.id === targetId && (x.playable || x.previewUrl)) || null;
+        Promise.all([
+          this.refreshLocalItems(),
+          this.refreshFolderItems(false),
+        ]).then(() => this.emit());
+      }
     } else {
       await Promise.all([
         this.refreshLocalItems(),
@@ -242,8 +289,13 @@ export class WallpaperEngine {
       initialItem = this.getAllPlayableItems().find((x) => x.id === targetId && (x.playable || x.previewUrl)) || null;
     }
 
-    const chosen = initialItem || this.getAllPlayableItems()[0];
-    await this.playItem(chosen, false);
+    // Never unexpectedly wipe a custom wallpaper back to Aurora if helper temporarily timed out while poster is showing
+    const chosen = initialItem || (targetId === 'builtin:aurora' || wantRandom ? this.getAllPlayableItems()[0] : null);
+    if (chosen) {
+      await this.playItem(chosen, false);
+    } else if (!readCachedPoster()) {
+      await this.playItem(this.getAllPlayableItems()[0], false);
+    }
     if (isRandomBoot && chosen) {
       this.updateSettings((d) => {
         d.activeWallpaperId = chosen.id;
@@ -258,13 +310,37 @@ export class WallpaperEngine {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
         this.stopAurora();
-        if (this.activeVideo && !this.activeVideo.paused) {
+        if (this.activeVideo) {
           this.activeVideo.pause();
+          // Release HTTP/1.1 connection for Helper video streams when tab is in background
+          // so opening 6+ SsPrism tabs never exhausts the browser's 6-socket-per-origin pool!
+          const curSrc = this.activeVideo.currentSrc || this.activeVideo.src || '';
+          if (curSrc.startsWith('http://127.0.0.1') || curSrc.startsWith('http://localhost')) {
+            this.suspendedVideoSrc = curSrc;
+            this.suspendedVideoTime = this.activeVideo.currentTime || 0;
+            this.activeVideo.removeAttribute('src');
+            this.activeVideo.load();
+          }
         }
       } else {
         if (this.state.currentItem?.type === 'aurora') {
           this.startAurora();
         } else if (this.activeVideo && !this.isPaused) {
+          if (this.suspendedVideoSrc) {
+            const resumeSrc = this.suspendedVideoSrc;
+            const resumeTime = this.suspendedVideoTime || 0;
+            this.suspendedVideoSrc = null;
+            this.activeVideo.src = resumeSrc;
+            this.activeVideo.addEventListener(
+              'loadedmetadata',
+              () => {
+                if (resumeTime > 0 && Number.isFinite(this.activeVideo?.duration)) {
+                  this.activeVideo.currentTime = Math.min(resumeTime, Math.max(0, this.activeVideo.duration - 0.2));
+                }
+              },
+              { once: true }
+            );
+          }
           this.activeVideo.play().catch(() => {});
         }
       }
@@ -288,7 +364,7 @@ export class WallpaperEngine {
     const { helperUrl } = this.getSettings();
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 1600);
+      const timer = setTimeout(() => controller.abort(), 4000);
       const res = await fetch(`${helperUrl}/api/wallpapers`, { signal: controller.signal });
       clearTimeout(timer);
       if (!res.ok) throw new Error('Helper HTTP error');
@@ -600,7 +676,11 @@ export class WallpaperEngine {
     this.activeVideo = null;
 
     if (item.type === 'aurora') {
-      clearCachedPoster();
+      if (persist) {
+        clearCachedPoster();
+        clearCachedMeta();
+      }
+      clearRootPrepaint();
       this.auroraCanvas.style.display = 'block';
       if (document.visibilityState === 'visible') this.startAurora();
       resetAccentColor();
@@ -614,6 +694,8 @@ export class WallpaperEngine {
 
     // Stop Aurora RAF loop as soon as a real media wallpaper is playing
     this.stopAurora();
+    this.suspendedVideoSrc = null;
+    writeCachedMeta(item);
 
     const mediaUrl = await this.resolveMediaUrl(item);
     if (!mediaUrl) return;
@@ -637,6 +719,7 @@ export class WallpaperEngine {
       prevSlot.classList.remove('active');
       setTimeout(() => {
         nextSlot.classList.remove('instant');
+        clearRootPrepaint();
         if (this.activeSlot === nextSlotName) {
           prevSlot.innerHTML = '';
           prevSlot.style.backgroundImage = '';
@@ -669,13 +752,14 @@ export class WallpaperEngine {
         () => {
           clearTimeout(fallbackSwapTimer);
           this.auroraCanvas.style.display = 'none';
+          // Capture frame 0 immediately at t=0.00s so cached poster matches video start frame pixel-for-pixel
+          const poster = captureElementPoster(video);
+          if (poster) writeCachedPoster(item.id, poster, this.getSettings());
+          else if (item.previewUrl) writeCachedPoster(item.id, item.previewUrl, this.getSettings());
           requestAnimationFrame(() => commitSlotSwap());
-          setTimeout(() => {
-            if (useDynamicAccent) extractAccentFromElement(video);
-            const poster = captureElementPoster(video);
-            if (poster) writeCachedPoster(item.id, poster, this.getSettings());
-            else if (item.previewUrl) writeCachedPoster(item.id, item.previewUrl, this.getSettings());
-          }, 150);
+          if (useDynamicAccent) {
+            setTimeout(() => extractAccentFromElement(video), 150);
+          }
         },
         { once: true }
       );
