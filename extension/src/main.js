@@ -1,7 +1,7 @@
 import { loadSettings, saveSettings } from './utils/storage.js';
 import { playIntroAnimation } from './utils/intro.js';
 import { checkForUpdates } from './services/updater.js';
-import { WallpaperEngine } from './services/wallpaper.js';
+import { WallpaperEngine, prepaintCachedWallpaper } from './services/wallpaper.js';
 import { StatusBar } from './components/statusbar.js';
 import { SearchController } from './components/search.js';
 import { ShortcutsController } from './components/shortcuts.js';
@@ -85,6 +85,7 @@ function togglePureMode(force) {
 }
 
 async function bootstrap() {
+  prepaintCachedWallpaper();
   settings = await loadSettings();
   applyAppearance();
 

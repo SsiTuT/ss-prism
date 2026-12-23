@@ -11,6 +11,68 @@ import { extractAccentFromElement, resetAccentColor } from '../utils/color.js';
 const VIDEO_EXTS = new Set(['mp4', 'webm', 'mov', 'm4v', 'ogv']);
 const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif']);
 const FOLDER_KEY = 'we-dir';
+const POSTER_CACHE_KEY = 'prism_last_wp_poster_v1';
+
+function readCachedPoster() {
+  try {
+    const raw = localStorage.getItem(POSTER_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed?.src ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedPoster(id, src) {
+  if (!id || !src) return;
+  try {
+    localStorage.setItem(POSTER_CACHE_KEY, JSON.stringify({ id, src }));
+  } catch {
+    // Ignore localStorage quota errors
+  }
+}
+
+function clearCachedPoster() {
+  try {
+    localStorage.removeItem(POSTER_CACHE_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+function captureElementPoster(el, maxWidth = 960, quality = 0.72) {
+  try {
+    const natW = el.videoWidth || el.naturalWidth || 0;
+    const natH = el.videoHeight || el.naturalHeight || 0;
+    if (!natW || !natH) return null;
+    const scale = Math.min(1, maxWidth / natW);
+    const w = Math.max(1, Math.round(natW * scale));
+    const h = Math.max(1, Math.round(natH * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext('2d').drawImage(el, 0, 0, w, h);
+    return canvas.toDataURL('image/jpeg', quality);
+  } catch {
+    return null;
+  }
+}
+
+export function prepaintCachedWallpaper() {
+  const auroraCanvas = document.getElementById('aurora-fallback');
+  const slotA = document.getElementById('stage-slot-a');
+  const cached = readCachedPoster();
+  if (!cached || !slotA) return;
+  if (auroraCanvas) auroraCanvas.style.display = 'none';
+  slotA.classList.add('instant', 'is-image', 'active');
+  slotA.style.backgroundImage = `url("${cached.src}")`;
+  const img = document.createElement('img');
+  img.src = cached.src;
+  img.alt = '';
+  slotA.textContent = '';
+  slotA.appendChild(img);
+}
 
 function getExt(name) {
   const idx = name.lastIndexOf('.');
@@ -107,24 +169,68 @@ export class WallpaperEngine {
   }
 
   async init() {
-    this.startAurora();
-    await Promise.all([
-      this.refreshLocalItems(),
-      this.refreshFolderItems(false),
-      this.refreshHelper(),
-    ]);
-
     const settings = this.getSettings();
+    const targetId = settings.activeWallpaperId || 'builtin:aurora';
+    const wantRandom = Boolean(settings.randomOnNewTab && settings.randomMode && settings.randomMode !== 'off');
+
+    // Only show Aurora during boot if the user actually chose built-in Aurora (never flash it over custom wallpapers)
+    if (!wantRandom && targetId === 'builtin:aurora') {
+      this.auroraCanvas.style.display = 'block';
+      this.startAurora();
+    } else {
+      this.auroraCanvas.style.display = 'none';
+    }
+
     let initialItem = null;
     let isRandomBoot = false;
-    if (settings.randomOnNewTab && settings.randomMode && settings.randomMode !== 'off') {
+
+    if (wantRandom) {
+      await Promise.all([
+        this.refreshLocalItems(),
+        this.refreshFolderItems(false),
+        this.refreshHelper(),
+      ]);
       initialItem = this.pickRandomItem(settings.randomMode);
       isRandomBoot = Boolean(initialItem);
+    } else if (targetId === 'builtin:aurora') {
+      initialItem = this.getAllPlayableItems().find((x) => x.id === 'builtin:aurora');
+      // Populate libraries in the background without blocking startup
+      Promise.all([
+        this.refreshLocalItems(),
+        this.refreshFolderItems(false),
+        this.refreshHelper(),
+      ]).then(() => this.emit());
+    } else if (targetId.startsWith('local:')) {
+      // Fast-path: load local IndexedDB media immediately without waiting for local-helper's 1.6s timeout
+      await this.refreshLocalItems();
+      initialItem = this.state.localItems.find((x) => x.id === targetId && x.playable) || null;
+      Promise.all([
+        this.refreshFolderItems(false),
+        this.refreshHelper(),
+      ]).then(() => this.emit());
+    } else if (targetId.startsWith('folder:')) {
+      await this.refreshFolderItems(false);
+      initialItem = this.state.folderItems.find((x) => x.id === targetId && x.playable) || null;
+      Promise.all([
+        this.refreshLocalItems(),
+        this.refreshHelper(),
+      ]).then(() => this.emit());
+    } else if (targetId.startsWith('helper:')) {
+      await this.refreshHelper();
+      initialItem = this.state.helperItems.find((x) => x.id === targetId && x.playable) || null;
+      Promise.all([
+        this.refreshLocalItems(),
+        this.refreshFolderItems(false),
+      ]).then(() => this.emit());
+    } else {
+      await Promise.all([
+        this.refreshLocalItems(),
+        this.refreshFolderItems(false),
+        this.refreshHelper(),
+      ]);
+      initialItem = this.getAllPlayableItems().find((x) => x.id === targetId && x.playable) || null;
     }
-    if (!initialItem) {
-      const targetId = settings.activeWallpaperId || 'builtin:aurora';
-      initialItem = this.getAllPlayableItems().find((x) => x.id === targetId && x.playable);
-    }
+
     const chosen = initialItem || this.getAllPlayableItems()[0];
     await this.playItem(chosen, false);
     if (isRandomBoot && chosen) {
@@ -483,6 +589,7 @@ export class WallpaperEngine {
     this.activeVideo = null;
 
     if (item.type === 'aurora') {
+      clearCachedPoster();
       this.auroraCanvas.style.display = 'block';
       if (document.visibilityState === 'visible') this.startAurora();
       resetAccentColor();
@@ -503,6 +610,34 @@ export class WallpaperEngine {
     const settings = this.getSettings();
     const useDynamicAccent = settings.appearance.dynamicAccent;
 
+    const prevUrl = this.activeMediaBlobUrl || null;
+    this.activeMediaBlobUrl = mediaUrl.startsWith('blob:') ? mediaUrl : null;
+
+    let swapped = false;
+    const commitSlotSwap = () => {
+      if (swapped) return;
+      swapped = true;
+      if (!persist) {
+        nextSlot.classList.add('instant');
+      } else {
+        nextSlot.classList.remove('instant');
+      }
+      nextSlot.classList.add('active');
+      prevSlot.classList.remove('active');
+      setTimeout(() => {
+        nextSlot.classList.remove('instant');
+        if (this.activeSlot === nextSlotName) {
+          prevSlot.innerHTML = '';
+          prevSlot.style.backgroundImage = '';
+          if (prevUrl && prevUrl !== this.activeMediaBlobUrl) {
+            URL.revokeObjectURL(prevUrl);
+          }
+        }
+      }, persist ? 950 : 80);
+      this.activeSlot = nextSlotName;
+      this.emit();
+    };
+
     if (item.type === 'video') {
       const video = document.createElement('video');
       video.src = mediaUrl;
@@ -512,13 +647,20 @@ export class WallpaperEngine {
       video.muted = Boolean(settings.muted);
       video.volume = Number(settings.volume ?? 0.35);
       video.crossOrigin = 'anonymous';
+      // Keep cached poster visible on prevSlot until the first real video frame is decoded (zero black/aurora flash)
+      const fallbackSwapTimer = setTimeout(commitSlotSwap, 1200);
       video.addEventListener(
         'loadeddata',
         () => {
+          clearTimeout(fallbackSwapTimer);
           this.auroraCanvas.style.display = 'none';
-          if (useDynamicAccent) {
-            setTimeout(() => extractAccentFromElement(video), 150);
-          }
+          commitSlotSwap();
+          setTimeout(() => {
+            if (useDynamicAccent) extractAccentFromElement(video);
+            const poster = captureElementPoster(video);
+            if (poster) writeCachedPoster(item.id, poster);
+            else if (item.previewUrl) writeCachedPoster(item.id, item.previewUrl);
+          }, 150);
         },
         { once: true }
       );
@@ -535,15 +677,23 @@ export class WallpaperEngine {
       nextSlot.classList.add('is-web');
       nextSlot.appendChild(iframe);
       this.auroraCanvas.style.display = 'none';
+      if (item.previewUrl) writeCachedPoster(item.id, item.previewUrl);
+      commitSlotSwap();
     } else {
       const img = document.createElement('img');
       img.src = mediaUrl;
       img.crossOrigin = 'anonymous';
+      const fallbackSwapTimer = setTimeout(commitSlotSwap, 800);
       img.addEventListener(
         'load',
         () => {
+          clearTimeout(fallbackSwapTimer);
           this.auroraCanvas.style.display = 'none';
+          commitSlotSwap();
           if (useDynamicAccent) extractAccentFromElement(img);
+          const poster = captureElementPoster(img);
+          if (poster) writeCachedPoster(item.id, poster);
+          else if (/^https?:\/\//i.test(mediaUrl)) writeCachedPoster(item.id, mediaUrl);
         },
         { once: true }
       );
@@ -551,30 +701,6 @@ export class WallpaperEngine {
       nextSlot.style.backgroundImage = `url("${mediaUrl}")`;
       nextSlot.appendChild(img);
     }
-
-    const prevUrl = this.activeMediaBlobUrl || null;
-    this.activeMediaBlobUrl = mediaUrl.startsWith('blob:') ? mediaUrl : null;
-
-    // On initial page boot (persist === false), show wallpaper immediately so backdrop-filter glass blurs on frame 1
-    if (!persist) {
-      nextSlot.classList.add('instant');
-    } else {
-      nextSlot.classList.remove('instant');
-    }
-
-    nextSlot.classList.add('active');
-    prevSlot.classList.remove('active');
-    setTimeout(() => {
-      nextSlot.classList.remove('instant');
-      if (this.activeSlot === nextSlotName) {
-        prevSlot.innerHTML = '';
-        if (prevUrl && prevUrl !== this.activeMediaBlobUrl) {
-          URL.revokeObjectURL(prevUrl);
-        }
-      }
-    }, persist ? 950 : 60);
-    this.activeSlot = nextSlotName;
-    this.emit();
   }
 
   pickRandomItem(mode = 'all') {
